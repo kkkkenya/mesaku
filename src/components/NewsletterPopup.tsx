@@ -1,555 +1,230 @@
 import { useEffect, useRef, useState } from "react";
-import { X, CheckCircle, Loader2, AlertCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import mesaLogo from "@/assets/mesa-logo.png";
+import { useLocation } from "react-router-dom";
+import * as Dialog from "@radix-ui/react-dialog";
+import { AlertCircle, CheckCircle, Loader2, X } from "lucide-react";
+import PhotoImage from "@/components/gallery/PhotoImage";
+import { formatAlbumDate, useGallery } from "@/lib/gallery";
+import { gsap, MOTION_OK, useGSAP } from "@/lib/motion";
+import { popupDismissed, rememberDismissed, useSubscribe } from "@/lib/subscribe";
 
-const COOKIE_DISMISSED = "mesa_popup_dismissed";
-const COOKIE_SUBSCRIBED = "mesa_popup_subscribed";
+const WAIT_MS = 10000;
+const SWIPE_CLOSE = 110;
+const motionOk = () => window.matchMedia(MOTION_OK).matches;
 
-// Palette — measured against WCAG AA:
-//   ink #12203A on paper        16.2:1   secondary #44536B on paper 7.8:1
-//   muted #64748B on paper       4.8:1   error #B42318 on paper    6.6:1
-//   white on navy #0F172A       17.9:1   white/65 on navy          ~8:1
-//   brass #D4A017 on navy        7.5:1   white on CTA #2563EB      4.5:1
-const INK = "#12203A";
-const INK_SECONDARY = "#44536B";
-const NAVY = "#0F172A";
+/** True while a photo, the phone menu or anything else already covers the page. */
+const pageIsCovered = () =>
+  document.body.hasAttribute("data-scroll-locked") || getComputedStyle(document.body).overflow === "hidden";
 
-const setCookie = (name: string, value: string, days: number) => {
-  try {
-    const d = new Date();
-    d.setTime(d.getTime() + days * 24 * 60 * 60 * 1000);
-    document.cookie = `${name}=${value}; expires=${d.toUTCString()}; path=/; SameSite=Lax`;
-  } catch {
-    // ignore
-  }
+const newsletterInView = () => {
+  const box = document.getElementById("newsletter")?.getBoundingClientRect();
+  return Boolean(box && box.top < window.innerHeight && box.bottom > 0);
 };
-
-const getCookie = (name: string): string | null => {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
-  return match ? decodeURIComponent(match[2]) : null;
-};
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-type Notice = { kind: "error" | "info"; msg: string } | null;
-
-type SubscribeResponse = { success?: boolean; error?: string };
-
-const isAlreadySubscribed = (msg: string) =>
-  msg.includes("already") ||
-  msg.includes("exist") ||
-  msg.includes("duplicate") ||
-  msg.includes("member exists");
 
 const NewsletterPopup = () => {
   const [open, setOpen] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [email, setEmail] = useState("");
-  const [notice, setNotice] = useState<Notice>(null);
-  const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [isMobile, setIsMobile] = useState(
-    typeof window !== "undefined" ? window.innerWidth < 768 : false,
-  );
-  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  const { pathname } = useLocation();
+  const isPublic = !/^\/(admin|login)/.test(pathname);
 
-  const cardRef = useRef<HTMLDivElement>(null);
-  const stripRef = useRef<HTMLDivElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
-  const touchStartY = useRef(0);
-
-  // Track viewport for mobile threshold + bottom-sheet rendering
+  // Opens once the visitor has stayed a while and read part of the page.
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  // Trigger logic
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (getCookie(COOKIE_SUBSCRIBED) === "true") return;
-    if (getCookie(COOKIE_DISMISSED) === "true") return;
-
-    let timeReady = false;
-    let scrollReady = false;
+    if (!isPublic || popupDismissed()) return;
+    let waited = false;
     let shown = false;
 
     const tryShow = () => {
-      if (shown) return;
-      if (!timeReady || !scrollReady) return;
-      // Don't show if newsletter section is in viewport
-      const section = document.getElementById("newsletter");
-      if (section) {
-        const rect = section.getBoundingClientRect();
-        const inView =
-          rect.top < window.innerHeight && rect.bottom > 0;
-        if (inView) return;
-      }
+      const room = document.documentElement.scrollHeight - window.innerHeight;
+      const read = room <= 0 ? 1 : window.scrollY / room;
+      if (shown || !waited || read < 0.4 || popupDismissed() || pageIsCovered() || newsletterInView()) return;
       shown = true;
       setOpen(true);
-      const reduced = prefersReducedMotion();
-      if (reduced) setVisible(true);
-      else requestAnimationFrame(() => setVisible(true));
     };
-
     const timer = setTimeout(() => {
-      timeReady = true;
+      waited = true;
       tryShow();
-    }, 10000);
-
-    const onScroll = () => {
-      const threshold = window.innerWidth < 768 ? 0.5 : 0.4;
-      const scrolled =
-        (window.scrollY + window.innerHeight) /
-        document.documentElement.scrollHeight;
-      const pct =
-        document.documentElement.scrollHeight <= window.innerHeight
-          ? 1
-          : window.scrollY /
-            (document.documentElement.scrollHeight - window.innerHeight);
-      if (pct >= threshold || scrolled >= threshold + 0.1) {
-        scrollReady = true;
-        tryShow();
-      }
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-
+    }, WAIT_MS);
+    window.addEventListener("scroll", tryShow, { passive: true });
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", tryShow);
     };
-  }, []);
+  }, [isPublic]);
 
-  const close = (markDismissed = true) => {
-    const reduced = prefersReducedMotion();
-    setVisible(false);
-    if (markDismissed && !submitted) {
-      setCookie(COOKIE_DISMISSED, "true", 7);
-    }
-    setTimeout(() => setOpen(false), reduced ? 0 : 350);
-  };
+  return open && isPublic ? <PopupCard onClosed={() => setOpen(false)} /> : null;
+};
 
-  // Esc + focus trap + body lock. The input takes focus on desktop only —
-  // on mobile the sheet sits at the bottom edge and an auto-opened keyboard
-  // would cover it.
-  useEffect(() => {
-    if (!open) return;
+const PopupCard = ({ onClosed }: { onClosed: () => void }) => {
+  const { email, setEmail, loading, result, submit, trap } = useSubscribe();
+  const { albums, offline } = useGallery();
+  const [card, setCard] = useState<HTMLDivElement | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const dragFrom = useRef<number | null>(null);
+  const closing = useRef(false);
 
-    previouslyFocused.current = document.activeElement as HTMLElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+  const latest = albums[0];
+  const photo = latest?.photos[Math.floor(latest.photos.length / 2)];
+  const isSheet = () => window.innerWidth < 640;
 
-    if (!isMobile) {
-      setTimeout(() => {
-        (inputRef.current ?? closeBtnRef.current)?.focus();
-      }, 60);
-    }
-
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close();
-        return;
-      }
-      if (e.key === "Tab" && cardRef.current) {
-        const focusables = cardRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        const list = Array.from(focusables).filter(
-          (el) => !el.hasAttribute("disabled"),
-        );
-        if (list.length === 0) return;
-        const first = list[0];
-        const last = list[list.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.body.style.overflow = prevOverflow;
-      previouslyFocused.current?.focus?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (loading) return;
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setNotice({ kind: "error", msg: "Please enter a valid email address." });
-      return;
-    }
-    setNotice(null);
-    setLoading(true);
-    try {
-      const { data, error: fnError } = await supabase.functions.invoke<
-        SubscribeResponse | null
-      >("subscribe-mailchimp", { body: { email } });
-      if (fnError) {
-        let serverMsg = "";
-        try {
-          const ctx = (fnError as { context?: Response }).context;
-          if (ctx) {
-            const json = (await ctx.json()) as { error?: string };
-            serverMsg = json?.error || "";
-          }
-        } catch {
-          // ignore
-        }
-        const msg = (serverMsg || fnError.message || "").toLowerCase();
-        setNotice(
-          isAlreadySubscribed(msg)
-            ? { kind: "info", msg: "You're already on the list." }
-            : {
-                kind: "error",
-                msg: serverMsg || fnError.message || "Subscription failed. Please try again.",
-              },
-        );
-        setLoading(false);
-        return;
-      }
-      if (data?.success) {
-        setSubmitted(true);
-        setCookie(COOKIE_SUBSCRIBED, "true", 365);
-        setTimeout(() => close(false), 6000);
-      } else {
-        const msg = (data?.error || "").toLowerCase();
-        setNotice(
-          isAlreadySubscribed(msg)
-            ? { kind: "info", msg: "You're already on the list." }
-            : {
-                kind: "error",
-                msg: data?.error || "Subscription failed. Please try again.",
-              },
-        );
-      }
-    } catch {
-      setNotice({ kind: "error", msg: "Network error. Please try again." });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Swipe-to-dismiss on mobile — drag the navy header strip downward.
-  const onTouchStart = (e: React.TouchEvent) => {
-    touchStartY.current = e.touches[0].clientY;
-  };
-  const onTouchMove = (e: React.TouchEvent) => {
-    const dy = e.touches[0].clientY - touchStartY.current;
-    if (dy > 0) setDragOffset(dy);
-  };
-  const onTouchEnd = () => {
-    if (dragOffset !== null && dragOffset > 110) {
-      setDragOffset(0);
-      close();
-    } else {
-      setDragOffset(null);
-    }
-  };
-
-  if (!open) return null;
-
-  const reduced = prefersReducedMotion();
-
-  // Backdrop
-  const backdropStyle: React.CSSProperties = {
-    backgroundColor: "rgba(2, 6, 23, 0.55)",
-    backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
-    opacity: reduced ? 1 : visible ? 1 : 0,
-    transition: reduced ? undefined : "opacity 300ms ease",
-  };
-
-  // Card animation — drag follows the finger on mobile, no transition then
-  const cardEase = "cubic-bezier(0.16, 1, 0.3, 1)";
-  const dragging = dragOffset !== null && dragOffset > 0;
-  const cardStyle: React.CSSProperties = isMobile
-    ? {
-        transform: visible
-          ? `translateY(${dragOffset ?? 0}px)`
-          : "translateY(100%)",
-        opacity: reduced || dragging ? 1 : visible ? 1 : 0,
-        transition:
-          reduced || dragging
-            ? undefined
-            : `transform 350ms ${cardEase}, opacity 300ms ease`,
-        maxHeight: "85dvh",
-      }
-    : {
-        transform: visible ? "translateY(0)" : "translateY(20px)",
-        opacity: reduced ? 1 : visible ? 1 : 0,
-        transition: reduced ? undefined : `transform 350ms ${cardEase}, opacity 350ms ease`,
-      };
-
-  const eyebrow = (
-    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8A6A14]">
-      Newsletter
-    </p>
+  useGSAP(
+    () => {
+      if (!card || !motionOk()) return;
+      gsap
+        .timeline({ defaults: { ease: "power3.out" } })
+        .from(card.parentElement, { opacity: 0, duration: 0.3, ease: "none" }, 0)
+        .from(card, isSheet() ? { yPercent: 100, duration: 0.5 } : { y: 40, scale: 0.96, opacity: 0, duration: 0.5 }, 0)
+        .from("[data-pop-photo]", { scale: 1.15, duration: 1.2 }, 0.05)
+        .from("[data-pop-item]", { y: 16, opacity: 0, duration: 0.45, stagger: 0.06 }, 0.2);
+    },
+    { dependencies: [card], scope: { current: card } },
   );
 
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    if (!result?.ok) rememberDismissed();
+    if (!card || !motionOk()) return onClosed();
+    gsap.to(card.parentElement, { opacity: 0, duration: 0.25, ease: "none" });
+    gsap.to(card, { y: isSheet() ? card.offsetHeight : 24, duration: 0.25, ease: "power2.in", onComplete: onClosed });
+  };
+
+  useEffect(() => {
+    if (result?.ok) done.current?.focus();
+  }, [result]);
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="newsletter-popup-title"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-      className={`fixed inset-0 flex ${
-        isMobile ? "items-end" : "items-center"
-      } justify-center ${isMobile ? "p-0" : "p-4"}`}
-      style={{ zIndex: 9999, ...backdropStyle }}
-    >
-      <div
-        ref={cardRef}
-        className={`relative flex w-full overflow-hidden bg-white shadow-2xl ${
-          isMobile
-            ? "max-w-md flex-col rounded-t-2xl"
-            : "max-w-2xl rounded-2xl"
-        }`}
-        style={cardStyle}
-      >
-        {/* ── Desktop drafting-sheet panel ── */}
-        {!isMobile && (
-          <div
-            className="relative flex w-[240px] lg:w-[270px] shrink-0 flex-col items-center justify-center overflow-hidden px-7 py-10"
-            style={{ backgroundColor: NAVY }}
+    <Dialog.Root open onOpenChange={(next) => !next && close()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] flex items-end justify-center bg-[#0F172A]/75 sm:items-center sm:p-4">
+          <Dialog.Content
+            ref={setCard}
+            onOpenAutoFocus={(e) => {
+              opener.current = document.activeElement as HTMLElement | null;
+              e.preventDefault();
+              // On a phone, focusing the field would throw the keyboard over the sheet.
+              if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+              else (e.currentTarget as HTMLElement).focus();
+            }}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              opener.current?.focus({ preventScroll: true });
+            }}
+            className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-white text-[#12203A] shadow-2xl outline-none sm:max-w-[460px] sm:rounded-2xl"
           >
-            {/* Blueprint grid — MESA's drafting motif */}
+            {/* The photo doubles as the handle: drag it down to close the sheet on a phone */}
             <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 opacity-[0.14]"
-              style={{
-                backgroundImage:
-                  "linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)",
-                backgroundSize: "28px 28px",
-                maskImage:
-                  "radial-gradient(circle at center, black 30%, transparent 78%)",
-                WebkitMaskImage:
-                  "radial-gradient(circle at center, black 30%, transparent 78%)",
+              className="relative aspect-[2/1] touch-none overflow-hidden bg-[#1E3A8A] sm:aspect-[16/9]"
+              onTouchStart={(e) => {
+                dragFrom.current = e.touches[0].clientY;
               }}
-            />
-            <div className="relative flex flex-col items-center text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-white/15 bg-white/5">
-                <img
-                  src={mesaLogo}
-                  alt=""
-                  className="h-14 w-14 object-contain"
-                />
-              </div>
-              <p className="mt-5 font-heading text-xl font-semibold text-white">
-                MESA KU
-              </p>
-              {/* Title block, like an engineering drawing */}
-              <div className="mt-4 w-full border-t border-white/15 pt-4">
-                <p className="text-[11px] font-medium uppercase leading-relaxed tracking-[0.18em] text-white/65">
-                  Mechanical Engineering
-                  <br />
-                  Students Association
+              onTouchMove={(e) => {
+                if (dragFrom.current !== null) gsap.set(card, { y: Math.max(0, e.touches[0].clientY - dragFrom.current) });
+              }}
+              onTouchEnd={(e) => {
+                const moved = dragFrom.current === null ? 0 : e.changedTouches[0].clientY - dragFrom.current;
+                dragFrom.current = null;
+                if (moved > SWIPE_CLOSE) close();
+                else gsap.to(card, { y: 0, duration: 0.25 });
+              }}
+            >
+              {photo && (
+                <div data-pop-photo className="h-full w-full">
+                  <PhotoImage photo={photo} width={900} eager alt="" className="h-full w-full object-cover" />
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/85 via-transparent to-[#0F172A]/30" />
+              <span aria-hidden="true" className="absolute left-1/2 top-2.5 h-1.5 w-10 -translate-x-1/2 rounded-full bg-white/70 sm:hidden" />
+              {latest && !offline && (
+                <p className="absolute inset-x-0 bottom-0 px-6 pb-4 text-sm font-medium leading-snug text-white sm:px-8">
+                  {[latest.title, formatAlbumDate(latest.date)].filter(Boolean).join(" · ")}
                 </p>
-                <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D4A017]">
-                  Kenyatta University
-                </p>
-              </div>
+              )}
             </div>
-          </div>
-        )}
 
-        {/* ── Form panel ── */}
-        <div
-          className={`flex flex-1 flex-col justify-center ${
-            isMobile
-              ? "p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-              : "p-7 sm:p-8 md:p-9"
-          }`}
-        >
-          {submitted ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-                <CheckCircle className="text-primary" size={30} />
-              </div>
-              <h2
-                id="newsletter-popup-title"
-                className="font-heading text-2xl font-bold"
-                style={{ color: INK }}
-              >
-                You're in.
-              </h2>
-              <p className="text-sm" style={{ color: INK_SECONDARY }}>
-                We'll keep you updated at {email}.
-              </p>
-              <button
-                type="button"
-                onClick={() => close(false)}
-                className="mt-2 h-11 rounded-md bg-primary px-10 font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40"
-              >
-                Done
-              </button>
-            </div>
-          ) : (
-            <>
-              {isMobile && (
-                <>
-                  {/* Draggable navy strip — grabber is real: drag down to dismiss */}
-                  <div
-                    ref={stripRef}
-                    onTouchStart={onTouchStart}
-                    onTouchMove={onTouchMove}
-                    onTouchEnd={onTouchEnd}
-                    className="relative -mx-5 -mt-5 mb-5 cursor-grab px-5 pb-4 pt-2.5 active:cursor-grabbing"
-                    style={{ backgroundColor: NAVY, touchAction: "none" }}
+            <div className="border-t-4 border-[#D4A017] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:pb-8">
+              {result?.ok ? (
+                <div role="status">
+                  <CheckCircle className="text-green-700" size={32} />
+                  <Dialog.Title className="mt-3 font-heading text-[28px] font-bold leading-tight">
+                    {result.pending ? "One more step" : "You're on the list"}
+                  </Dialog.Title>
+                  <Dialog.Description className="mt-2 break-words text-base leading-relaxed text-[#44536B]">
+                    {result.pending
+                      ? `We sent a confirmation email to ${email}. Open it to rejoin the list.`
+                      : `Look out for the next issue at ${email}.`}
+                  </Dialog.Description>
+                  <button
+                    ref={done}
+                    type="button"
+                    onClick={close}
+                    className="mt-6 h-12 w-full rounded-lg bg-[#1E3A8A] text-base font-bold text-white transition-colors hover:bg-[#15498f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
                   >
-                    <span
-                      aria-hidden
-                      className="mx-auto block h-1.5 w-10 rounded-full bg-white/30"
+                    Done
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Dialog.Title data-pop-item className="font-heading text-[28px] font-bold leading-tight sm:text-3xl">
+                    Be at the next one
+                  </Dialog.Title>
+                  <Dialog.Description data-pop-item className="mt-2 text-base leading-relaxed text-[#44536B]">
+                    Get MESA events, workshops and competitions by email, about twice a month.
+                  </Dialog.Description>
+
+                  <form data-pop-item noValidate onSubmit={submit} className="relative mt-5">
+                    <label htmlFor="popup-email" className="mb-1.5 block text-sm font-semibold">
+                      Email address
+                    </label>
+                    <input
+                      ref={input}
+                      id="popup-email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      placeholder="you@students.ku.ac.ke"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      disabled={loading}
+                      aria-invalid={Boolean(result && !result.already)}
+                      aria-describedby="popup-note"
+                      className="h-12 w-full rounded-lg border border-[#7C8AA0] bg-white px-4 text-base placeholder:text-[#64748B] focus:border-[#1E3A8A] focus:outline-none focus:ring-4 focus:ring-[#1E3A8A]/20 disabled:opacity-60"
                     />
-                    <div className="mt-3.5 flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5">
-                        <img
-                          src={mesaLogo}
-                          alt=""
-                          className="h-6 w-6 object-contain"
-                        />
-                      </div>
-                      <div>
-                        <p className="font-heading text-base font-semibold leading-tight text-white">
-                          MESA KU
-                        </p>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4A017]">
-                          Newsletter
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  <h2
-                    id="newsletter-popup-title"
-                    className="font-heading text-[26px] font-bold leading-snug"
-                    style={{ color: INK }}
-                  >
-                    Never miss what we build next.
-                  </h2>
-                </>
-              )}
-
-              {!isMobile && (
-                <>
-                  <div className="flex items-center justify-between gap-4">
-                    {eyebrow}
-                    <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden />
-                  </div>
-                  <h2
-                    id="newsletter-popup-title"
-                    className="mt-3 font-heading text-3xl font-bold leading-tight"
-                    style={{ color: INK }}
-                  >
-                    Never miss what we build next.
-                  </h2>
-                </>
-              )}
-
-              <p
-                className={`font-heading italic leading-relaxed ${
-                  isMobile ? "mt-2 text-[15px]" : "mt-3 text-base"
-                }`}
-                style={{ color: INK_SECONDARY }}
-              >
-                Events, workshops, competitions, and opportunities — about
-                twice a month, straight to your inbox.
-              </p>
-
-              <form noValidate onSubmit={handleSubmit} className={isMobile ? "mt-5 space-y-3" : "mt-6 space-y-3"}>
-                <input
-                  ref={inputRef}
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  aria-label="Email address"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setNotice(null);
-                  }}
-                  placeholder="Your email address"
-                  disabled={loading}
-                  className="h-12 w-full rounded-md border border-[#7C8AA0] bg-white px-4 text-base transition-colors placeholder:text-[#64748B] focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/25 disabled:opacity-60"
-                  style={{ color: INK }}
-                />
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={18} />
-                      Subscribing…
-                    </>
-                  ) : (
-                    "Subscribe"
-                  )}
-                </button>
-
-                <div className="min-h-[22px]" aria-live="polite">
-                  {notice && (
+                    <input {...trap} />
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#D4A017] text-base font-bold text-[#0F172A] transition-colors hover:bg-[#e6b32c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] disabled:opacity-70"
+                    >
+                      {loading && <Loader2 className="animate-spin" size={18} />}
+                      {loading ? "Subscribing" : "Subscribe"}
+                    </button>
                     <p
-                      className={`inline-flex items-center gap-1.5 text-sm ${
-                        notice.kind === "error" ? "text-[#B42318]" : "text-[#1E3A8A]"
+                      id="popup-note"
+                      aria-live="polite"
+                      className={`mt-3 flex min-h-[20px] items-center gap-1.5 text-sm ${
+                        !result ? "text-[#5b6880]" : result.already ? "font-medium text-[#1E3A8A]" : "font-medium text-[#B42318]"
                       }`}
                     >
-                      {notice.kind === "error" ? (
-                        <AlertCircle size={14} />
-                      ) : (
-                        <CheckCircle size={14} />
-                      )}
-                      {notice.msg}
+                      {result && (result.already ? <CheckCircle size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />)}
+                      {result?.message ?? "No spam. Unsubscribe anytime."}
                     </p>
-                  )}
-                </div>
-              </form>
+                  </form>
+                </>
+              )}
+            </div>
 
-              <p className="mt-1 text-xs" style={{ color: "#64748B" }}>
-                No spam. Unsubscribe anytime.
-              </p>
-            </>
-          )}
-        </div>
-
-        {/* ── Close ── */}
-        <button
-          ref={closeBtnRef}
-          type="button"
-          onClick={() => close()}
-          aria-label="Close newsletter popup"
-          className={`absolute right-2 top-2 inline-flex items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 ${
-            isMobile
-              ? "h-11 w-11 text-white/70 hover:bg-white/10 focus-visible:ring-[#D4A017]"
-              : "right-3 top-3 h-9 w-9 text-[#44536B] hover:bg-slate-100 focus-visible:ring-[#1E3A8A]/40"
-          }`}
-        >
-          <X size={isMobile ? 20 : 18} />
-        </button>
-      </div>
-    </div>
+            <Dialog.Close
+              aria-label="Close"
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#0F172A]/60 text-white transition-colors hover:bg-[#0F172A]/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]"
+            >
+              <X size={20} />
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
 

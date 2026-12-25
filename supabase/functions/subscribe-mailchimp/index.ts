@@ -1,81 +1,36 @@
-import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
+import { json, mailchimpConfig, serve } from "../_shared/http.ts";
+import { isEmail, subscribeMember } from "../_shared/subscribe.ts";
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+// Best effort: each running copy of the function counts for itself.
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_TRIES = 8;
+const tries = new Map<string, number[]>();
 
-  try {
-    if (req.method !== "POST") {
-      return new Response(JSON.stringify({ error: "Method not allowed" }), {
-        status: 405,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+function tooMany(ip: string): boolean {
+  const now = Date.now();
+  const recent = (tries.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  recent.push(now);
+  if (tries.size > 5000) tries.clear();
+  tries.set(ip, recent);
+  return recent.length > MAX_TRIES;
+}
 
-    const { email } = await req.json().catch(() => ({}));
+serve("subscribe-mailchimp", async (req) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-    if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-      return new Response(JSON.stringify({ error: "Please enter a valid email address." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+  const payload = await req.json().catch(() => ({}));
+  // Hidden field that only bots fill in; let them think it worked.
+  if (payload?.website) return json({ success: true });
 
-    const apiKey = Deno.env.get("MAILCHIMP_API_KEY");
-    const audienceId = Deno.env.get("MAILCHIMP_AUDIENCE_ID");
-    const serverPrefix = Deno.env.get("MAILCHIMP_SERVER_PREFIX");
+  const email = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
+  if (!isEmail(email)) return json({ error: "Please enter a valid email address." }, 400);
 
-    if (!apiKey || !audienceId || !serverPrefix) {
-      console.error("Missing Mailchimp configuration");
-      return new Response(JSON.stringify({ error: "Server configuration error." }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  if (tooMany(ip)) return json({ error: "Too many tries. Please wait a few minutes." }, 429);
 
-    const url = `https://${serverPrefix}.api.mailchimp.com/3.0/lists/${audienceId}/members`;
+  const mc = mailchimpConfig();
+  if (!mc) return json({ error: "Server configuration error." }, 500);
 
-    const mcRes = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `apikey ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email_address: email,
-        status: "subscribed",
-      }),
-    });
-
-    const data = await mcRes.json().catch(() => ({}));
-
-    if (!mcRes.ok) {
-      console.error("Mailchimp error:", mcRes.status, data);
-      if (data?.title === "Member Exists") {
-        return new Response(JSON.stringify({ error: "You're already subscribed!" }), {
-          status: 409,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      return new Response(
-        JSON.stringify({ error: data?.detail || "Subscription failed. Please try again." }),
-        {
-          status: mcRes.status,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (err) {
-    console.error("subscribe-mailchimp error:", err);
-    return new Response(JSON.stringify({ error: "Unexpected error. Please try again." }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+  const { status, body } = await subscribeMember(email, mc);
+  return json(body, status);
 });

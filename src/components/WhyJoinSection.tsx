@@ -1,4 +1,6 @@
 import { Wrench, Handshake, Trophy, Briefcase, GraduationCap, Globe } from "lucide-react";
+import { JOIN_URL } from "@/data/site";
+import { useReveal } from "@/lib/motion";
 
 const benefits = [
   {
@@ -9,7 +11,7 @@ const benefits = [
   {
     icon: "Handshake",
     title: "Industry Networking",
-    description: "Connect with professionals, companies, and alumni in the mechanical engineering field.",
+    description: "Meet professionals, companies and alumni working in mechanical engineering.",
   },
   {
     icon: "Trophy",
@@ -36,24 +38,19 @@ const benefits = [
 const iconMap = { Wrench, Handshake, Trophy, Briefcase, GraduationCap, Globe };
 
 const WhyJoinSection = () => {
-  const handleJoin = () => {
-    window.open(
-      "https://wa.me/254792180744?text=Hi%2C%20I%27d%20like%20to%20join%20MESA%20KU",
-      "_blank"
-    );
-  };
+  const ref = useReveal();
 
   return (
-    <section className="py-16 md:py-20 bg-gray-50">
+    <section ref={ref} className="py-16 md:py-20 bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 md:px-8">
-        <p className="text-center text-[#D4A017] font-semibold uppercase tracking-wider text-sm">
+        <p data-reveal className="text-center text-[#D4A017] font-semibold uppercase tracking-wider text-sm">
           Membership
         </p>
-        <h2 className="text-center font-heading text-3xl md:text-4xl font-bold text-[#1E3A8A] mt-2">
+        <h2 data-reveal className="text-center font-heading text-3xl md:text-4xl font-bold text-[#1E3A8A] mt-2">
           Why Join MESA KU?
         </h2>
-        <p className="text-center text-gray-600 mt-3 max-w-2xl mx-auto">
-          More than a club — a launchpad for your engineering career.
+        <p data-reveal className="text-center text-gray-600 mt-3 max-w-2xl mx-auto">
+          Practical experience, useful contacts and support while you study.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mt-10">
@@ -62,10 +59,11 @@ const WhyJoinSection = () => {
             return (
               <div
                 key={b.title}
-                className="bg-white rounded-xl border border-gray-100 shadow-sm p-6"
+                data-reveal
+                className="group bg-white rounded-xl border border-gray-100 shadow-sm p-6 transition-shadow duration-300 hover:shadow-md"
               >
-                <div className="w-12 h-12 rounded-lg bg-[#1E3A8A]/10 flex items-center justify-center">
-                  <Icon className="text-[#1E3A8A]" size={24} />
+                <div className="w-12 h-12 rounded-lg bg-[#1E3A8A]/10 flex items-center justify-center transition-colors duration-300 group-hover:bg-[#1E3A8A]">
+                  <Icon className="text-[#1E3A8A] transition-colors duration-300 group-hover:text-white" size={24} />
                 </div>
                 <h3 className="font-bold text-[#1E3A8A] text-base mt-3">{b.title}</h3>
                 <p className="text-gray-500 text-sm mt-1 leading-relaxed">{b.description}</p>
@@ -74,13 +72,15 @@ const WhyJoinSection = () => {
           })}
         </div>
 
-        <div className="flex justify-center mt-12">
-          <button
-            onClick={handleJoin}
-            className="bg-[#1E3A8A] text-white px-8 h-14 text-base font-semibold rounded-lg hover:bg-[#D4A017] transition-colors duration-200"
+        <div data-reveal className="flex justify-center mt-12">
+          <a
+            href={JOIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center bg-[#1E3A8A] text-white px-8 h-14 text-base font-semibold rounded-lg hover:bg-[#D4A017] transition-colors duration-200"
           >
             Join MESA KU Today
-          </button>
+          </a>
         </div>
       </div>
     </section>

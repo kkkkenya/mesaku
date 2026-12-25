@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import LoadError from "@/components/admin/LoadError";
 import EmptyState from "@/components/admin/EmptyState";
 import ArchiveTabs from "@/components/admin/ArchiveTabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -50,6 +51,7 @@ export default function AdminExecutives() {
   const [savingOrder, setSavingOrder] = useState(false);
   const dragInfo = useRef<{ id: string } | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchItems = async () => {
     setLoading(true);
     const { data, error } = await supabase
@@ -57,8 +59,8 @@ export default function AdminExecutives() {
       .select("*")
       .order("order_index", { ascending: true })
       .order("created_at", { ascending: true });
-    if (error) toast.error("Failed to load executives: " + error.message);
-    setItems(data || []);
+    setLoadFailed(Boolean(error));
+    if (!error) setItems(data || []);
     setLoading(false);
   };
 
@@ -110,7 +112,7 @@ export default function AdminExecutives() {
     if (imageFile) {
       const url = await uploadFile("media", imageFile, "executives");
       if (!url) {
-        toast.error("Photo upload failed — please try again.");
+        toast.error("Photo upload failed. Please try again.");
         setSaving(false);
         return;
       }
@@ -173,7 +175,7 @@ export default function AdminExecutives() {
       toast.error("Failed to update: " + error.message);
       return;
     }
-    toast.success(next ? "Executive archived — hidden from the public site" : "Executive restored");
+    toast.success(next ? "Executive archived and hidden from the public site" : "Executive restored");
     fetchItems();
   };
 
@@ -285,7 +287,7 @@ export default function AdminExecutives() {
       <AdminPageHeader
         title="Executive Board"
         breadcrumb="Executives"
-        subtitle="Manage the leadership team shown on the homepage — update names, positions, and photos, or add new members."
+        subtitle="Manage the leadership team shown on the homepage. Update names, positions, and photos, or add new members."
         action={
           reorderMode ? undefined : (
             <div className="flex flex-col sm:flex-row gap-2">
@@ -478,7 +480,7 @@ export default function AdminExecutives() {
                   aria-label={`Move ${item.name} up`}
                   onClick={() => moveStaged(idx, -1)}
                   disabled={idx === 0}
-                  className="h-6 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                  className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
                 >
                   <ChevronUp className="h-4 w-4" />
                 </button>
@@ -487,7 +489,7 @@ export default function AdminExecutives() {
                   aria-label={`Move ${item.name} down`}
                   onClick={() => moveStaged(idx, 1)}
                   disabled={idx === order.length - 1}
-                  className="h-6 w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                  className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
                 >
                   <ChevronDown className="h-4 w-4" />
                 </button>
@@ -499,6 +501,8 @@ export default function AdminExecutives() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-teal" />
         </div>
+      ) : loadFailed ? (
+        <LoadError what="executives" onRetry={fetchItems} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={view === "archived" ? <Archive className="h-7 w-7" /> : <Users className="h-7 w-7" />}
@@ -506,7 +510,7 @@ export default function AdminExecutives() {
           description={
             view === "archived"
               ? "Archived members are hidden from the homepage but kept here for future reference."
-              : "Add the first board member — they will appear in the Executive Board section on the homepage."
+              : "Add the first board member. They will appear in the Executive Board section on the homepage."
           }
           action={
             view === "archived" ? undefined : (
@@ -556,7 +560,7 @@ export default function AdminExecutives() {
                           onClick={() => move(item, -1)}
                           disabled={idx === 0 || reordering !== null}
                           aria-label="Move up"
-                          className="h-6 w-9 sm:h-6 sm:w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                          className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
                         >
                           <ChevronUp className="h-4 w-4" />
                         </button>
@@ -569,7 +573,7 @@ export default function AdminExecutives() {
                           onClick={() => move(item, 1)}
                           disabled={idx === visible.length - 1 || reordering !== null}
                           aria-label="Move down"
-                          className="h-6 w-9 sm:h-6 sm:w-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                          className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
                         >
                           <ChevronDown className="h-4 w-4" />
                         </button>

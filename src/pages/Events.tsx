@@ -8,20 +8,9 @@ import CalendarOptionsSheet from "@/components/CalendarOptionsSheet";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { isArchivedEvent } from "@/lib/archive";
+import { formatEventDate, formatEventTime } from "@/lib/eventTime";
 
 type EventData = Tables<"events">;
-
-const formatDate = (d: string) => {
-  const date = new Date(d);
-  return {
-    day: String(date.getDate()),
-    month: date.toLocaleString("en", { month: "short" }).toUpperCase(),
-    year: String(date.getFullYear()),
-  };
-};
-
-const formatTime = (d: string) =>
-  new Date(d).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false });
 
 type EventCardProps = {
   event: EventData;
@@ -30,7 +19,7 @@ type EventCardProps = {
 };
 
 const EventCard = ({ event, past = false, onAddToCalendar }: EventCardProps) => {
-  const dateInfo = event.event_date ? formatDate(event.event_date) : null;
+  const dateInfo = event.event_date ? formatEventDate(event.event_date) : null;
   return (
     <div
       className={`bg-white rounded-xl overflow-hidden shadow-sm transition-all duration-500 flex flex-col border border-gray-100 ${
@@ -74,7 +63,7 @@ const EventCard = ({ event, past = false, onAddToCalendar }: EventCardProps) => 
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 shrink-0" />
-              {formatTime(event.event_date!)}
+              {formatEventTime(event.event_date!)}
             </span>
             {event.venue && (
               <span className="flex items-center gap-1 truncate">
@@ -117,7 +106,7 @@ const Events = () => {
   const [events, setEvents] = useState<EventData[]>([]);
   const [loading, setLoading] = useState(true);
   const [calEvent, setCalEvent] = useState<EventData | null>(null);
-  const [showArchive, setShowArchive] = useState(false);
+  const [archiveChoice, setArchiveChoice] = useState<boolean | null>(null);
 
   useEffect(() => {
     document.title = "Upcoming Events | MESA KU - Mechanical Engineering Students Association";
@@ -147,6 +136,9 @@ const Events = () => {
     [events]
   );
 
+  // Opens by itself when nothing is coming up, so the page is never bare.
+  const showArchive = archiveChoice ?? upcoming.length === 0;
+
   const eventsJsonLd = useMemo(
     () =>
       upcoming
@@ -168,9 +160,9 @@ const Events = () => {
           organizer: {
             "@type": "Organization",
             name: "MESA KU",
-            url: "https://mesaku.lovable.app",
+            url: "https://www.mesa.co.ke",
           },
-          url: e.rsvp_url || "https://mesaku.lovable.app/events",
+          url: e.rsvp_url || "https://www.mesa.co.ke/events",
         })),
     [upcoming]
   );
@@ -179,11 +171,11 @@ const Events = () => {
     <div className="min-h-screen bg-white flex flex-col">
       <Helmet>
         <title>Events | MESA KU</title>
-        <meta name="description" content="Upcoming MESA KU events at Kenyatta University — workshops, talks, industrial visits and engineering competitions." />
-        <link rel="canonical" href="https://mesaku.lovable.app/events" />
+        <meta name="description" content="Upcoming MESA KU events at Kenyatta University: workshops, talks, industrial visits and engineering competitions." />
+        <link rel="canonical" href="https://www.mesa.co.ke/events" />
         <meta property="og:title" content="Events | MESA KU" />
-        <meta property="og:description" content="Upcoming MESA KU events at Kenyatta University — workshops, talks, industrial visits and engineering competitions." />
-        <meta property="og:url" content="https://mesaku.lovable.app/events" />
+        <meta property="og:description" content="Upcoming MESA KU events at Kenyatta University: workshops, talks, industrial visits and engineering competitions." />
+        <meta property="og:url" content="https://www.mesa.co.ke/events" />
         {eventsJsonLd.length > 0 && (
           <script type="application/ld+json">{JSON.stringify(eventsJsonLd)}</script>
         )}
@@ -213,7 +205,7 @@ const Events = () => {
             Upcoming Events
           </h1>
           <p className="text-center text-gray-500 mt-2 mb-10">
-            All MESA KU events — workshops, talks, and competitions
+            All MESA KU workshops, talks and competitions
           </p>
 
           {loading ? (
@@ -246,7 +238,7 @@ const Events = () => {
                       </p>
                     </div>
                     <button
-                      onClick={() => setShowArchive((v) => !v)}
+                      onClick={() => setArchiveChoice(!showArchive)}
                       aria-expanded={showArchive}
                       className="inline-flex items-center gap-1.5 self-start h-11 px-4 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:border-[#1E3A8A] hover:text-[#1E3A8A] transition-colors"
                     >

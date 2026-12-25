@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { isArchivedAnnouncement } from "@/lib/archive";
+import { useReveal } from "@/lib/motion";
 
 type Announcement = {
   id: string;
@@ -16,6 +18,7 @@ const AnnouncementsSection = () => {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const ref = useReveal([loading]);
 
   useEffect(() => {
     let mounted = true;
@@ -24,13 +27,17 @@ const AnnouncementsSection = () => {
         .from("announcements")
         .select("*")
         .eq("published", true)
+        .eq("archived", false)
         .order("date", { ascending: false })
         .limit(3);
       if (!mounted) return;
       if (error) {
         setError(error.message);
       } else {
-        setAnnouncements((data ?? []) as Announcement[]);
+        const latest = (data ?? []) as Announcement[];
+        const current = latest.filter((a) => !isArchivedAnnouncement(a));
+        // In a quiet spell, keep the newest one up.
+        setAnnouncements(current.length ? current : latest.slice(0, 1));
       }
       setLoading(false);
     })();
@@ -41,15 +48,15 @@ const AnnouncementsSection = () => {
 
 
   return (
-    <section id="announcements" className="py-16 md:py-20 bg-white">
+    <section ref={ref} id="announcements" className="py-16 md:py-20 bg-white">
       <div className="max-w-6xl mx-auto px-4 md:px-8">
-        <p className="text-center text-[#D4A017] font-semibold uppercase tracking-wider text-sm">
+        <p data-reveal className="text-center text-[#D4A017] font-semibold uppercase tracking-wider text-sm">
           Latest
         </p>
-        <h2 className="text-center font-heading text-3xl md:text-4xl font-bold text-[#1E3A8A] mt-2">
+        <h2 data-reveal className="text-center font-heading text-3xl md:text-4xl font-bold text-[#1E3A8A] mt-2">
           News & Announcements
         </h2>
-        <p className="text-center text-gray-600 mt-3 max-w-2xl mx-auto">
+        <p data-reveal className="text-center text-gray-600 mt-3 max-w-2xl mx-auto">
           Stay up to date with everything happening at MESA KU
         </p>
 
@@ -85,6 +92,7 @@ const AnnouncementsSection = () => {
             announcements.map((a) => (
               <article
                 key={a.id}
+                data-reveal
                 className="bg-white rounded-xl shadow-sm overflow-hidden border-l-4 border-[#D4A017] p-5"
               >
                 <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-[#D4A017]/10 text-[#D4A017]">

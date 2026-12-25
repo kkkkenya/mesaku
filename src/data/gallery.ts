@@ -13,8 +13,7 @@ export interface GalleryImage {
 export const DRIVE_FOLDER_URL =
   "https://drive.google.com/drive/folders/1QQne18fymmmIZZFYGypddydKLPfoAjYd?usp=drive_link";
 
-// Single source of truth for gallery images.
-// To add/remove images: drop a file in src/assets/gallery/ and update this list.
+// Shown only when the Google Drive folder cannot be read (see src/lib/gallery.ts).
 export const galleryImages: GalleryImage[] = [
   { src: gallery1, name: "Computer Lab Session" },
   { src: gallery2, name: "Team Collaboration" },

@@ -50,8 +50,16 @@ interface Faq {
 
 const FAQS: Faq[] = [
   {
+    q: "What is the fastest way to post an event?",
+    a: "Use Admin → Quick Post. Paste your notes or add the poster, press 'Write it for me', check the drafts and press Publish. The event and announcement go live together. If you ticked Newsletter, 'Finish the newsletter' opens it ready to preview, test and send.",
+  },
+  {
+    q: "Quick Post says Gemini is not set up, or its limit is used up. What now?",
+    a: "Press 'Fill it in myself' and type the details. Everything else works the same without Gemini. Whoever maintains the site can add or replace the key by running 'npm run setup:gemini' in the project folder.",
+  },
+  {
     q: "I saved a change but the website still shows the old version. What do I do?",
-    a: "First, hard-refresh the public page (Ctrl+Shift+R on Windows, Cmd+Shift+R on Mac) — browsers cache pages for a short while. Second, check the item's status: events and announcements only appear publicly when they are set to Published, and archived items never appear. Executives and assets appear as soon as they are saved.",
+    a: "First, hard-refresh the public page (Ctrl+Shift+R on Windows, Cmd+Shift+R on Mac). Browsers cache pages for a short while. Second, check the item's status: events and announcements only appear publicly when they are set to Published, and archived items never appear. Executives and assets appear as soon as they are saved.",
   },
   {
     q: "Why do some executives still show their old photo even after the board changed?",
@@ -59,15 +67,15 @@ const FAQS: Faq[] = [
   },
   {
     q: "How do I change the order executives appear in on the homepage?",
-    a: "Go to Admin → Executives and use the small up/down arrows on each member's card. The Chairman is traditionally first, so keep the chairman at the top. New members are added to the end of the board — move them up after adding them.",
+    a: "Go to Admin → Executives and use the small up/down arrows on each member's card. The Chairman is traditionally first, so keep the chairman at the top. New members are added to the end of the board. Move them up after adding them.",
   },
   {
     q: "What is the difference between Archive and Delete?",
-    a: "Archive hides an item from the public website but keeps it in the Archive tab so you can restore it later — use this for things like last year's board or past events. Delete removes the item and its files permanently. If you are not sure, archive first.",
+    a: "Archive hides an item from the public website but keeps it in the Archive tab so you can restore it later. Use this for things like last year's board or past events. Delete removes the item and its files permanently. If you are not sure, archive first.",
   },
   {
     q: "What image sizes work best?",
-    a: "Executive portraits look best at a 3:4 portrait ratio (e.g. 900×1200). Event posters and merch photos can be square or portrait — they are cropped to fit. Logos should be PNG with a transparent background where possible. Anything above roughly 3 MB should be compressed before uploading so pages load fast.",
+    a: "Executive portraits look best at a 3:4 portrait ratio (e.g. 900×1200). Event posters and merch photos can be square or portrait. They are cropped to fit. Logos should be PNG with a transparent background where possible. Anything above roughly 3 MB should be compressed before uploading so pages load fast.",
   },
   {
     q: "My PDF will not upload to Assets. Why?",
@@ -87,15 +95,15 @@ const FAQS: Faq[] = [
   },
   {
     q: "Can I edit an event after it has already happened?",
-    a: "Yes. Past events are labelled automatically and can still be edited or archived. Archiving moves them out of the public listing but keeps the record — useful for the newsletter recap or next year's planning.",
+    a: "Yes. Events move to the Archive on their own a day after they happen, on the website and in the admin panel. Announcements do the same after 90 days. You can still edit them there. To bring an event back, give it a new date.",
   },
   {
     q: "How often should we send the newsletter?",
-    a: "Subscribers signed up for events, announcements, and opportunities only. Roughly twice a month is a healthy rhythm — enough to stay visible without burning goodwill. Always send yourself a test email before broadcasting to the full list.",
+    a: "Subscribers signed up for events, announcements, and opportunities only. Roughly twice a month is a healthy rhythm, enough to stay visible without burning goodwill. Always send yourself a test email before broadcasting to the full list.",
   },
   {
     q: "Can more than one person have admin access?",
-    a: "Yes. Admin access is tied to the account's role in the database. An existing administrator (or whoever manages the Supabase project) can promote another signed-up account to admin. Avoid sharing one login between several people — separate accounts keep actions accountable.",
+    a: "Yes. Admin access is tied to the account's role in the database. An existing administrator (or whoever manages the Supabase project) can promote another signed-up account to admin. Avoid sharing one login between several people. Separate accounts keep actions accountable.",
   },
 ];
 
@@ -124,18 +132,18 @@ const ERRORS: ErrorEntry[] = [
     message: "Failed to load … : Could not find the table 'public.…' in the schema cache",
     where: "Opening Executives or Assets",
     meaning:
-      "The database table for that section does not exist yet — its setup SQL was never run (or was run on the wrong project).",
+      "The database table for that section does not exist yet. Its setup SQL was never run (or was run on the wrong project).",
     fix: "Run the section's migration SQL in Supabase Dashboard → SQL Editor (the SQL lives in the project's supabase/migrations folder). Then reload the admin page.",
   },
   {
     message: "Failed to save … : new row violates row-level security policy",
     where: "Saving anything",
     meaning:
-      "The database rejected the change because your session is not recognised as an admin — usually the login session expired or the account is not an admin.",
-    fix: "Sign out and sign in again. If it still happens, the account is not an admin — see the 'Access Denied' entry above.",
+      "The database rejected the change because your session is not recognised as an admin. Usually the login session expired or the account is not an admin.",
+    fix: "Sign out and sign in again. If it still happens, the account is not an admin. See the 'Access Denied' entry above.",
   },
   {
-    message: "Upload failed — the storage bucket may not accept this file type.",
+    message: "Upload failed. The storage bucket may not accept this file type.",
     where: "Uploading in Assets or a poster/photo upload",
     meaning:
       "Supabase Storage rejected the file because the 'media' bucket's allowed file types do not include it (most commonly PDF).",
@@ -151,14 +159,14 @@ const ERRORS: ErrorEntry[] = [
     message: "Subscription failed. Please try again. / Network error. Please try again.",
     where: "Newsletter popup or homepage form",
     meaning:
-      "The subscribe service (a Supabase Edge Function talking to Mailchimp) did not respond — a temporary network issue, or the Mailchimp connection is down.",
+      "The subscribe service (a Supabase Edge Function talking to Mailchimp) did not respond. Either the network failed briefly or the Mailchimp connection is down.",
     fix: "Try again in a minute. If it persists for visitors, check the Mailchimp API key in Supabase Dashboard → Edge Functions secrets, and test the function logs.",
   },
   {
     message: "You're already on the list.",
     where: "Newsletter popup",
     meaning:
-      "This email is already subscribed. This is shown as a friendly notice, not an error — nothing needs fixing.",
+      "This email is already subscribed. This is shown as a friendly notice, not an error, so nothing needs fixing.",
     fix: "Nothing. Close the popup and carry on.",
   },
   {
@@ -172,8 +180,8 @@ const ERRORS: ErrorEntry[] = [
     message: "A photo or poster shows as broken / blank on the public site",
     where: "Public pages",
     meaning:
-      "The image URL in the database no longer points at a file — usually the file was deleted from storage directly, or the upload silently failed earlier.",
-    fix: "Open the item in the admin panel, re-upload the image, and save. Deleting an item also deletes its file — re-adding the item does not restore the file, so upload a fresh copy.",
+      "The image URL in the database no longer points at a file. Usually the file was deleted from storage directly, or the upload silently failed earlier.",
+    fix: "Open the item in the admin panel, re-upload the image, and save. Deleting an item also deletes its file. Re-adding the item does not restore the file, so upload a fresh copy.",
   },
 ];
 
@@ -315,7 +323,7 @@ export default function AdminHelp() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search the FAQ and error messages — try 'PDF', 'photo', 'Access Denied'…"
+                placeholder="Search the FAQ and error messages. Try 'PDF', 'photo', 'Access Denied'…"
                 className={`${inputCls} pl-10`}
               />
               {query && (
@@ -330,7 +338,7 @@ export default function AdminHelp() {
             {searching && (
               <p className="mt-2 text-xs text-slate-500">
                 {totalHits === 0
-                  ? "No matches in the FAQ or error list — try a shorter word, or read the sections for your task."
+                  ? "No matches in the FAQ or error list. Try a shorter word, or read the sections for your task."
                   : `${totalHits} match${totalHits === 1 ? "" : "es"}: ${filteredFaqs.length} in FAQ, ${filteredErrors.length} in error messages.`}
               </p>
             )}
@@ -339,8 +347,8 @@ export default function AdminHelp() {
           {/* Getting started */}
           <Section id="getting-started" icon={Sparkles} title="Getting started">
             <Paragraph>
-              Everything on the public website — the homepage sections, events,
-              announcements, the leadership board, and the newsletter — is managed
+              Everything on the public website (the homepage sections, events,
+              announcements, the leadership board, and the newsletter) is managed
               from this panel. Changes go live the moment you save; there is no
               separate "deploy" step and nothing needs to be re-uploaded.
             </Paragraph>
@@ -355,14 +363,14 @@ export default function AdminHelp() {
             <Steps
               items={[
                 "Sign in at /login with your admin email and password.",
-                "Use the sidebar to move between sections — each one manages one part of the site.",
+                "Use the sidebar to move between sections. Each one manages one part of the site.",
                 "Edit an existing item with the pencil icon, create new ones with the teal 'New / Add / Upload' button.",
                 "If you get lost, 'Restart Tour' at the bottom of the sidebar walks you through every section once.",
               ]}
             />
             <Tip>
               Deleting is permanent and also deletes the item's photo or file from
-              storage. When in doubt, use Archive — you can restore from the
+              storage. When in doubt, use Archive. You can restore from the
               Archive tab at any time.
             </Tip>
           </Section>
@@ -378,33 +386,34 @@ export default function AdminHelp() {
             <Steps
               items={[
                 "Click 'New Event'. Fill in the title and description first.",
-                "Add the venue and the date with time — this drives the calendar link and the past/upcoming sorting.",
+                "Add the venue and the date with time. This drives the calendar link and the past/upcoming sorting.",
                 "If registration happens somewhere else (Google Form, WhatsApp), paste that link into RSVP URL.",
-                "Upload a poster or cover image — portrait or square works best.",
+                "Upload a poster or cover image. Portrait or square works best.",
                 "Leave the status as Draft until everything is checked, then switch it to Published and save.",
               ]}
             />
             <Tip>
-              After an event has happened, archive it rather than deleting — the
-              Archive tab keeps the record for recaps and next year's planning.
+              Events move to the Archive on their own a day after they happen, so
+              there is no need to delete them. The Archive keeps the record for
+              recaps and next year's planning.
             </Tip>
           </Section>
 
           {/* Merchandise */}
           <Section id="merchandise" icon={ShoppingBag} title="Merchandise">
             <Paragraph>
-              Products shown on the Merch page. Customers order through WhatsApp —
-              the site opens a chat with the product name already typed in — or
+              Products shown on the Merch page. Customers order through WhatsApp.
+              The site opens a chat with the product name already typed in, or
               through your own link if you fill in Order URL (a Google Form, for
               example).
             </Paragraph>
             <Steps
               items={[
                 "Click 'New Item' and enter the name and price in KSh (numbers only).",
-                "Describe the item — material, fit, collection point. Buyers read this before ordering.",
+                "Describe the item: material, fit, collection point. Buyers read this before ordering.",
                 "Set Stock Status so the page can show what is actually available.",
                 "Upload a real product photo on a clean background; switch Featured on for the item you want to highlight.",
-                "Publish when the item is ready for orders. Out-of-stock items can stay published — the page communicates the status.",
+                "Publish when the item is ready for orders. Out-of-stock items can stay published. The page communicates the status.",
               ]}
             />
           </Section>
@@ -418,9 +427,9 @@ export default function AdminHelp() {
             </Paragraph>
             <Steps
               items={[
-                "Click 'New Announcement'. The date defaults to today — it is the date shown to readers, not a schedule.",
+                "Click 'New Announcement'. The date defaults to today. It is the date shown to readers, not a schedule.",
                 "Pick a tag: Announcement, Event, News, or Update. It becomes the colour label on the card.",
-                "Keep the description short and concrete — what changed, for whom, and what to do next.",
+                "Keep the description short and concrete: what changed, for whom, and what to do next.",
                 "Toggle Published on when it should go live. Unpublish instead of deleting if a notice becomes wrong or outdated.",
               ]}
             />
@@ -430,15 +439,15 @@ export default function AdminHelp() {
           <Section id="executives" icon={Users} title="Executive Board">
             <Paragraph>
               The leadership team shown in the homepage 'Executive Board' section.
-              Every member has a name, a position, and a photo — all editable.
+              Every member has a name, a position, and a photo, and you can edit all of them.
             </Paragraph>
             <Steps
               items={[
                 "To update someone (new photo, new position, corrected name): find their card, click the pencil, edit, save.",
-                "To add a new member: click 'Add Executive', fill in the details, and upload a photo — portraits at a 3:4 ratio look best.",
-                "To arrange the board: click 'Change Order', drag the cards (or use the small arrows on each row) into position, then 'Save Order'. Use 'Revert' to discard your changes — nothing is saved until you press Save Order.",
+                "To add a new member: click 'Add Executive', fill in the details, and upload a photo. Portraits at a 3:4 ratio look best.",
+                "To arrange the board: click 'Change Order', drag the cards (or use the small arrows on each row) into position, then 'Save Order'. Use 'Revert' to discard your changes. Nothing is saved until you press Save Order.",
                 "When the board changes yearly: archive the outgoing members (they stay in the Archive tab) and add the new ones. Restore an archived member any time.",
-                "To remove someone entirely, use Delete — this also removes their photo file from storage.",
+                "To remove someone entirely, use Delete. This also removes their photo file from storage.",
               ]}
             />
             <Tip>
@@ -448,7 +457,7 @@ export default function AdminHelp() {
             </Tip>
             <Tip>
               A member keeps the site's original bundled photo until someone
-              uploads a photo for them — so the page never looks broken while you
+              uploads a photo for them, so the page never looks broken while you
               collect photos from the new board.
             </Tip>
           </Section>
@@ -458,8 +467,8 @@ export default function AdminHelp() {
             <Paragraph>
               This section lists everyone who subscribed through the website and
               lets you send campaigns through the connected Mailchimp account.
-              Subscribers signed up for events, announcements, and opportunities —
-              keep the content relevant to that.
+              Subscribers signed up for events, announcements, and opportunities,
+              so keep the content relevant to that.
             </Paragraph>
             <Steps
               items={[
@@ -478,22 +487,22 @@ export default function AdminHelp() {
           {/* Assets */}
           <Section id="assets" icon={FolderOpen} title="Assets">
             <Paragraph>
-              The shared library of logos, photos, and documents (PDF) — the
+              The shared library of logos, photos, and documents (PDF): the
               constitution, handbook, brand logos, poster templates. It exists so
               nobody has to dig through old chats for the MESA logo again.
             </Paragraph>
             <Steps
               items={[
                 "Click 'Upload Asset', choose a file (image or PDF, up to 10 MB) and a category: Logo, Document, Photo, or Other.",
-                "Give it a clear name — 'MESA Logo (white on dark)' beats 'logo-final-v2'.",
+                "Give it a clear name: 'MESA Logo (white on dark)' beats 'logo-final-v2'.",
                 "Use 'Download' when you need the file itself; use 'Copy link' when a tool (Mailchimp, Canva) accepts an image URL.",
                 "Use the filter tabs (All / Logos / Documents / Photos / Other) to find things fast.",
-                "Edit re-names or re-categorises an asset, or replaces the file. Delete removes it — and its file — permanently.",
+                "Edit re-names or re-categorises an asset, or replaces the file. Delete removes it and its file permanently.",
               ]}
             />
             <Tip>
               If a PDF refuses to upload, it is almost always the storage bucket's
-              file-type settings, not your file — see the error reference below.
+              file-type settings, not your file. See the error reference below.
             </Tip>
           </Section>
 
@@ -501,7 +510,7 @@ export default function AdminHelp() {
           <Section id="account" icon={ShieldCheck} title="Account & Access">
             <Paragraph>
               Admin access is tied to your account's role in the database, not to
-              a shared password. That keeps actions attributable — please do not
+              a shared password. That keeps actions attributable. Please do not
               share logins.
             </Paragraph>
             <Paragraph>
@@ -600,9 +609,9 @@ export default function AdminHelp() {
               <Steps
                 items={[
                   "Hard-refresh the page (Ctrl+Shift+R / Cmd+Shift+R) and try the action once more.",
-                  "Sign out and sign in again — a surprising number of 'failed to save' errors are just an expired session.",
+                  "Sign out and sign in again. A surprising number of 'failed to save' errors are just an expired session.",
                   "Note the exact error text (or screenshot it), what you clicked, and the section you were in.",
-                  "Send all of that to the site administrator — the more precise the report, the faster the fix.",
+                  "Send all of that to the site administrator. The more precise the report, the faster the fix.",
                 ]}
               />
               <p className="mt-4 text-sm text-slate-600">

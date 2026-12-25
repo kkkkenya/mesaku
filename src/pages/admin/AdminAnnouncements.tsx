@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { ANNOUNCEMENT_DAYS, isArchivedAnnouncement, isOldAnnouncement } from "@/lib/archive";
 import { Pencil, Trash2, Plus, Megaphone, Archive, ArchiveRestore } from "lucide-react";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import LoadError from "@/components/admin/LoadError";
+import { isoToNairobiInput } from "@/lib/eventTime";
 import EmptyState from "@/components/admin/EmptyState";
 import ArchiveTabs from "@/components/admin/ArchiveTabs";
+import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Announcement = {
@@ -27,14 +31,14 @@ type FormState = {
   archived: boolean;
 };
 
-const blankForm: FormState = {
+const blankForm = (): FormState => ({
   title: "",
   description: "",
   tag: "Announcement",
-  date: "",
-  published: false,
+  date: isoToNairobiInput(new Date().toISOString()).slice(0, 10),
+  published: true,
   archived: false,
-};
+});
 
 const inputCls =
   "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
@@ -49,13 +53,15 @@ export default function AdminAnnouncements() {
   const [saving, setSaving] = useState(false);
   const [view, setView] = useState<"active" | "archived">("active");
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchAll = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("announcements")
       .select("*")
       .order("created_at", { ascending: false });
-    setItems((data ?? []) as Announcement[]);
+    setLoadFailed(Boolean(error));
+    if (!error) setItems((data ?? []) as Announcement[]);
     setLoading(false);
   };
 
@@ -64,7 +70,7 @@ export default function AdminAnnouncements() {
   }, []);
 
   const startCreate = () => {
-    setForm(blankForm);
+    setForm(blankForm());
     setErrors({});
     setSaveError(null);
     setMode("form");
@@ -86,13 +92,20 @@ export default function AdminAnnouncements() {
   };
 
   const toggleArchive = async (row: Announcement) => {
-    await supabase.from("announcements").update({ archived: !row.archived }).eq("id", row.id);
+    if (isOldAnnouncement(row.date)) {
+      startEdit({ ...row, archived: false });
+      toast.info(`Announcements archive themselves after ${ANNOUNCEMENT_DAYS} days. Give it a newer date to bring it back.`);
+      return;
+    }
+    const { error } = await supabase.from("announcements").update({ archived: !row.archived }).eq("id", row.id);
+    if (error) toast.error("Failed to update: " + error.message);
     fetchAll();
   };
 
   const handleDelete = async (row: Announcement) => {
     if (!confirm("Delete this announcement?")) return;
-    await supabase.from("announcements").delete().eq("id", row.id);
+    const { error } = await supabase.from("announcements").delete().eq("id", row.id);
+    if (error) toast.error("Failed to delete: " + error.message);
     fetchAll();
   };
 
@@ -129,8 +142,8 @@ export default function AdminAnnouncements() {
     fetchAll();
   };
 
-  const archivedItems = items.filter((i) => i.archived);
-  const activeItems = items.filter((i) => !i.archived);
+  const archivedItems = items.filter(isArchivedAnnouncement);
+  const activeItems = items.filter((i) => !isArchivedAnnouncement(i));
   const visible = view === "archived" ? archivedItems : activeItems;
 
   if (mode === "form") {
@@ -267,13 +280,15 @@ export default function AdminAnnouncements() {
 
       {loading ? (
         <p className="text-slate-500">Loading…</p>
+      ) : loadFailed ? (
+        <LoadError what="announcements" onRetry={fetchAll} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={view === "archived" ? <Archive className="h-7 w-7" /> : <Megaphone className="h-7 w-7" />}
           title={view === "archived" ? "Archive is empty" : "No announcements yet"}
           description={
             view === "archived"
-              ? "Archived announcements stay available in the public archive."
+              ? `Announcements move here on their own after ${ANNOUNCEMENT_DAYS} days, and stay in the public archive.`
               : "Create your first announcement to keep MESA members informed."
           }
           action={
@@ -319,8 +334,8 @@ export default function AdminAnnouncements() {
                     onClick={() => toggleArchive(row)}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    {row.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
-                    {row.archived ? "Restore" : "Archive"}
+                    {isArchivedAnnouncement(row) ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                    {isArchivedAnnouncement(row) ? "Restore" : "Archive"}
                   </button>
                   <button
                     onClick={() => startEdit(row)}
@@ -382,16 +397,16 @@ export default function AdminAnnouncements() {
                             <button
                               onClick={() => toggleArchive(row)}
                               className="p-2 hover:bg-slate-100 rounded-md text-slate-600"
-                              aria-label={row.archived ? "Restore from archive" : "Archive"}
+                              aria-label={isArchivedAnnouncement(row) ? "Restore from archive" : "Archive"}
                             >
-                              {row.archived ? (
+                              {isArchivedAnnouncement(row) ? (
                                 <ArchiveRestore className="h-4 w-4" />
                               ) : (
                                 <Archive className="h-4 w-4" />
                               )}
                             </button>
                           </TooltipTrigger>
-                          <TooltipContent>{row.archived ? "Restore" : "Archive"}</TooltipContent>
+                          <TooltipContent>{isArchivedAnnouncement(row) ? "Restore" : "Archive"}</TooltipContent>
                         </Tooltip>
                         <Tooltip>
                           <TooltipTrigger asChild>

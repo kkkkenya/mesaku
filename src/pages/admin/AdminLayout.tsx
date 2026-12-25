@@ -13,12 +13,14 @@ import {
   Users,
   FolderOpen,
   BookOpen,
-  Sparkles,
   HelpCircle,
+  Zap,
 } from "lucide-react";
+import mesaLogo from "@/assets/mesa-logo.png";
 import AdminTour, { shouldShowTour, resetTour } from "@/components/admin/AdminTour";
 
 const links = [
+  { to: "/admin/post", label: "Quick Post", icon: Zap, tour: "nav-post" },
   { to: "/admin/events", label: "Events", icon: CalendarDays, tour: "nav-events" },
   { to: "/admin/merchandise", label: "Merchandise", icon: ShoppingBag, tour: "nav-merchandise" },
   { to: "/admin/announcements", label: "Announcements", icon: Megaphone, tour: "nav-announcements" },
@@ -72,11 +74,9 @@ export default function AdminLayout() {
       {/* Brand */}
       <div className="px-5 pt-5 pb-4 border-b border-white/10">
         <div className="flex items-center gap-2 mb-4">
-          <div className="h-8 w-8 rounded-lg bg-teal flex items-center justify-center">
-            <Sparkles className="h-4 w-4 text-teal-foreground" />
-          </div>
+          <img src={mesaLogo} alt="" className="h-9 w-9 rounded-lg bg-white object-contain p-0.5" />
           <span className="font-heading font-bold text-white text-lg tracking-tight">
-            MESA-KU
+            MESA KU
           </span>
         </div>
         <p className="text-sm font-semibold text-white truncate">

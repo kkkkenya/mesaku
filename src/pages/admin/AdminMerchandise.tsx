@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { shrinkImage } from "@/lib/image";
 import { uploadFile } from "@/lib/storage";
 import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, X, ShoppingBag, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import LoadError from "@/components/admin/LoadError";
 import EmptyState from "@/components/admin/EmptyState";
 import ArchiveTabs from "@/components/admin/ArchiveTabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -23,13 +25,15 @@ export default function AdminMerchandise() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [view, setView] = useState<"active" | "archived">("active");
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchItems = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("merchandise")
       .select("*")
       .order("created_at", { ascending: false });
-    setItems(data || []);
+    setLoadFailed(Boolean(error));
+    if (!error) setItems(data || []);
     setLoading(false);
   };
 
@@ -50,13 +54,20 @@ export default function AdminMerchandise() {
   };
 
   const save = async () => {
-    if (!editing?.name) return;
+    if (!editing) return;
+    if (!editing.name?.trim()) return void toast.error("The item needs a name.");
     setSaving(true);
 
     let image_url = editing.image_url || null;
     if (imageFile) {
-      const url = await uploadFile("media", imageFile, "merchandise");
-      if (url) image_url = url;
+      try {
+        image_url = await uploadFile("media", await shrinkImage(imageFile), "merchandise");
+        if (!image_url) throw new Error("The photo did not upload, so the item was not saved. Please try again.");
+      } catch (err) {
+        toast.error((err as Error).message);
+        setSaving(false);
+        return;
+      }
     }
 
     const payload = {
@@ -90,7 +101,8 @@ export default function AdminMerchandise() {
 
   const toggleStatus = async (item: Merch) => {
     const newStatus = item.status === "published" ? "draft" : "published";
-    await supabase.from("merchandise").update({ status: newStatus }).eq("id", item.id);
+    const { error } = await supabase.from("merchandise").update({ status: newStatus }).eq("id", item.id);
+    if (error) toast.error("Failed to update: " + error.message);
     fetchItems();
   };
 
@@ -107,7 +119,8 @@ export default function AdminMerchandise() {
 
   const remove = async (id: string) => {
     if (!confirm("Delete this item?")) return;
-    await supabase.from("merchandise").delete().eq("id", id);
+    const { error } = await supabase.from("merchandise").delete().eq("id", id);
+    if (error) toast.error("Failed to delete: " + error.message);
     fetchItems();
   };
 
@@ -120,7 +133,7 @@ export default function AdminMerchandise() {
       <AdminPageHeader
         title="Merchandise"
         breadcrumb="Merchandise"
-        subtitle="Manage MESA-branded items — set prices, stock status, and product images."
+        subtitle="Manage MESA-branded items: set prices, stock status, and product images."
         action={
           <button
             onClick={openNew}
@@ -188,8 +201,8 @@ export default function AdminMerchandise() {
                   onChange={(e) => setEditing({ ...editing, stock_status: e.target.value })}
                 >
                   <option value="in_stock">In Stock</option>
-                  <option value="out_of_stock">Out of Stock</option>
-                  <option value="pre_order">Pre-order</option>
+                  <option value="low_stock">Few left</option>
+                  <option value="sold_out">Sold out</option>
                 </select>
               </div>
             </div>
@@ -253,7 +266,7 @@ export default function AdminMerchandise() {
               <span className="text-sm font-semibold text-slate-700">
                 Archived
                 <span className="block text-xs font-normal text-slate-500">
-                  Hidden from the shop, shown in the public archive.
+                  Hidden from the shop. You can restore it later.
                 </span>
               </span>
             </label>
@@ -290,13 +303,15 @@ export default function AdminMerchandise() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-teal" />
         </div>
+      ) : loadFailed ? (
+        <LoadError what="merchandise" onRetry={fetchItems} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={view === "archived" ? <Archive className="h-7 w-7" /> : <ShoppingBag className="h-7 w-7" />}
           title={view === "archived" ? "Archive is empty" : "No merchandise yet"}
           description={
             view === "archived"
-              ? "Archived products will appear here and stay visible in the public archive."
+              ? "Archived products are hidden from the shop and wait here until you restore them."
               : "Add your first product to start showcasing MESA-branded items."
           }
           action={
@@ -332,7 +347,7 @@ export default function AdminMerchandise() {
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold truncate text-slate-900">{item.name}</p>
                   <p className="text-sm text-slate-500 truncate">
-                    KSh {item.price?.toLocaleString() ?? "—"} · {item.stock_status}
+                    KSh {item.price?.toLocaleString() ?? "not set"} · {(item.stock_status ?? "").replace("_", " ")}
                   </p>
                 </div>
               </div>

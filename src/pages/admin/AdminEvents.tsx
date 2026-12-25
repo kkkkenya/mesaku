@@ -1,14 +1,22 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { shrinkImage } from "@/lib/image";
 import { uploadFile } from "@/lib/storage";
-import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, X, CalendarDays, Archive, ArchiveRestore } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, Eye, EyeOff, X, CalendarDays, Archive, ArchiveRestore, Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import LoadError from "@/components/admin/LoadError";
 import EmptyState from "@/components/admin/EmptyState";
 import ArchiveTabs from "@/components/admin/ArchiveTabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { isPastEvent } from "@/lib/archive";
+import { isArchivedEvent, isPastEvent } from "@/lib/archive";
+import {
+  isoToNairobiInput,
+  nairobiInputToIso,
+  formatEventDate,
+  formatEventTime,
+} from "@/lib/eventTime";
 
 type Event = Tables<"events">;
 
@@ -27,13 +35,15 @@ export default function AdminEvents() {
   const [view, setView] = useState<"active" | "archived">("active");
 
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchEvents = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("events")
       .select("*")
       .order("created_at", { ascending: false });
-    setEvents(data || []);
+    setLoadFailed(Boolean(error));
+    if (!error) setEvents(data || []);
     setLoading(false);
   };
 
@@ -46,24 +56,32 @@ export default function AdminEvents() {
     setPosterFile(null);
   };
 
-  const save = async () => {
-    if (!editing?.title) return;
+  const save = async (status: "draft" | "published") => {
+    if (!editing) return;
+    if (!editing.title?.trim()) return void toast.error("The event needs a title.");
+    if (status === "published" && !editing.event_date && !confirm("No date is set. Publish anyway?")) return;
     setSaving(true);
 
     let poster_url = editing.poster_url || null;
     if (posterFile) {
-      const url = await uploadFile("media", posterFile, "events");
-      if (url) poster_url = url;
+      try {
+        poster_url = await uploadFile("media", await shrinkImage(posterFile), "events");
+        if (!poster_url) throw new Error("The poster did not upload, so the event was not saved. Please try again.");
+      } catch (err) {
+        toast.error((err as Error).message);
+        setSaving(false);
+        return;
+      }
     }
 
     const payload = {
-      title: editing.title!,
+      title: editing.title.trim(),
       description: editing.description || null,
       venue: editing.venue || null,
       rsvp_url: editing.rsvp_url || null,
       event_date: editing.event_date || null,
       poster_url,
-      status: editing.status || "draft",
+      status,
       archived: editing.archived ?? false,
 
     };
@@ -78,7 +96,7 @@ export default function AdminEvents() {
       return;
     }
 
-    toast.success(editing.id ? "Event updated" : "Event created");
+    toast.success(status === "published" ? "The event is live" : "Saved as a draft");
     setSaving(false);
     setEditing(null);
     setPosterFile(null);
@@ -87,11 +105,20 @@ export default function AdminEvents() {
 
   const toggleStatus = async (ev: Event) => {
     const newStatus = ev.status === "published" ? "draft" : "published";
-    await supabase.from("events").update({ status: newStatus }).eq("id", ev.id);
+    const { error } = await supabase.from("events").update({ status: newStatus }).eq("id", ev.id);
+    if (error) toast.error("Failed to update: " + error.message);
+    else toast.success(newStatus === "published" ? "The event is live" : "Moved to drafts");
     fetchEvents();
   };
 
   const toggleArchive = async (ev: Event) => {
+    // The date decides too, so an event that has passed only comes back with a new one.
+    if (isPastEvent(ev.event_date)) {
+      setEditing({ ...ev, archived: false });
+      setPosterFile(null);
+      toast.info("This event has passed. Give it a new date to bring it back.");
+      return;
+    }
     const next = !ev.archived;
     const { error } = await supabase.from("events").update({ archived: next }).eq("id", ev.id);
     if (error) {
@@ -104,12 +131,13 @@ export default function AdminEvents() {
 
   const remove = async (id: string) => {
     if (!confirm("Delete this event?")) return;
-    await supabase.from("events").delete().eq("id", id);
+    const { error } = await supabase.from("events").delete().eq("id", id);
+    if (error) toast.error("Failed to delete: " + error.message);
     fetchEvents();
   };
 
-  const archivedEvents = events.filter((e) => e.archived);
-  const activeEvents = events.filter((e) => !e.archived);
+  const archivedEvents = events.filter(isArchivedEvent);
+  const activeEvents = events.filter((e) => !isArchivedEvent(e));
   const visible = view === "archived" ? archivedEvents : activeEvents;
 
 
@@ -118,7 +146,7 @@ export default function AdminEvents() {
       <AdminPageHeader
         title="Events"
         breadcrumb="Events"
-        subtitle="Manage MESA events — set dates, descriptions, posters, and RSVP links."
+        subtitle="Manage MESA events: set dates, descriptions, posters, and RSVP links."
         action={
           <button
             onClick={openNew}
@@ -181,15 +209,11 @@ export default function AdminEvents() {
                 <input
                   className={inputCls}
                   type="datetime-local"
-                  value={
-                    editing.event_date
-                      ? new Date(editing.event_date).toISOString().slice(0, 16)
-                      : ""
-                  }
+                  value={isoToNairobiInput(editing.event_date)}
                   onChange={(e) =>
                     setEditing({
                       ...editing,
-                      event_date: e.target.value ? new Date(e.target.value).toISOString() : null,
+                      event_date: nairobiInputToIso(e.target.value),
                     })
                   }
                 />
@@ -223,18 +247,6 @@ export default function AdminEvents() {
               />
             </div>
 
-            <div>
-              <label className={labelCls}>Status</label>
-              <select
-                className={inputCls}
-                value={editing.status || "draft"}
-                onChange={(e) => setEditing({ ...editing, status: e.target.value })}
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-            </div>
-
             <label className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 cursor-pointer">
               <input
                 type="checkbox"
@@ -259,11 +271,24 @@ export default function AdminEvents() {
                 Cancel
               </button>
               <button
-                onClick={save}
+                onClick={() => save("draft")}
+                disabled={saving}
+                className="h-11 px-5 rounded-lg border-2 border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-50"
+              >
+                {editing.id && editing.status === "published" ? "Move to drafts" : "Save draft"}
+              </button>
+              <button
+                onClick={() => save("published")}
                 disabled={saving}
                 className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Event"}
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : editing.id && editing.status === "published" ? (
+                  "Save changes"
+                ) : (
+                  "Publish"
+                )}
               </button>
             </div>
           </div>
@@ -283,13 +308,15 @@ export default function AdminEvents() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-teal" />
         </div>
+      ) : loadFailed ? (
+        <LoadError what="events" onRetry={fetchEvents} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={view === "archived" ? <Archive className="h-7 w-7" /> : <CalendarDays className="h-7 w-7" />}
           title={view === "archived" ? "Archive is empty" : "No events yet"}
           description={
             view === "archived"
-              ? "Archived events will appear here and stay visible in the public archive."
+              ? "Events move here on their own a day after they happen, and stay in the public archive."
               : "Create your first event to start engaging MESA members."
           }
           action={
@@ -309,7 +336,7 @@ export default function AdminEvents() {
             <div
               key={ev.id}
               className={`flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow ${
-                ev.archived ? "opacity-70" : ""
+                isArchivedEvent(ev) ? "opacity-70" : ""
               }`}
             >
               <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
@@ -318,51 +345,51 @@ export default function AdminEvents() {
                     src={ev.poster_url}
                     alt=""
                     className={`h-14 w-14 sm:h-16 sm:w-16 object-cover rounded-lg shrink-0 ${
-                      ev.archived ? "grayscale" : ""
+                      isArchivedEvent(ev) ? "grayscale" : ""
                     }`}
                   />
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold truncate text-slate-900">{ev.title}</p>
                   <p className="text-sm text-slate-500 truncate">
-                    {ev.event_date ? new Date(ev.event_date).toLocaleDateString() : "No date"} ·{" "}
-                    {ev.venue || "No venue"}
+                    {ev.event_date
+                      ? (() => {
+                          const d = formatEventDate(ev.event_date);
+                          return `${d.day} ${d.month} ${d.year}, ${formatEventTime(ev.event_date)}`;
+                        })()
+                      : "No date"}{" "}
+                    · {ev.venue || "No venue"}
                   </p>
                 </div>
               </div>
               <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                {!ev.archived && isPastEvent(ev.event_date) && (
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
-                    past
-                  </span>
-                )}
                 <span
                   className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                    ev.archived
+                    isArchivedEvent(ev)
                       ? "bg-slate-200 text-slate-600"
                       : ev.status === "published"
                         ? "bg-teal text-teal-foreground"
                         : "bg-slate-200 text-slate-700"
                   }`}
                 >
-                  {ev.archived ? "archived" : ev.status}
+                  {isArchivedEvent(ev) ? "archived" : ev.status}
                 </span>
                 <div className="flex gap-1">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
                         onClick={() => toggleArchive(ev)}
-                        aria-label={ev.archived ? "Restore from archive" : "Archive"}
+                        aria-label={isArchivedEvent(ev) ? "Restore from archive" : "Archive"}
                         className="h-10 w-10 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600"
                       >
-                        {ev.archived ? (
+                        {isArchivedEvent(ev) ? (
                           <ArchiveRestore className="h-4 w-4" />
                         ) : (
                           <Archive className="h-4 w-4" />
                         )}
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent>{ev.archived ? "Restore" : "Archive"}</TooltipContent>
+                    <TooltipContent>{isArchivedEvent(ev) ? "Restore" : "Archive"}</TooltipContent>
                   </Tooltip>
 
                   <Tooltip>
@@ -397,6 +424,21 @@ export default function AdminEvents() {
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>Edit</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        onClick={() => {
+                          setEditing({ ...ev, id: undefined, event_date: null, status: "draft", archived: false });
+                          setPosterFile(null);
+                        }}
+                        aria-label="Copy as a new event"
+                        className="h-10 w-10 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-600"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy as a new event</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>

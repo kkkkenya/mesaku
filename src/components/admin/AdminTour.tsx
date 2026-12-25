@@ -15,19 +15,25 @@ const STEPS: Step[] = [
   {
     selector: '[data-tour="sidebar"]',
     title: "Welcome to the MESA KU Admin Panel",
-    body: "This is your control centre. Everything on the public website — events, merchandise, announcements, the executive board, and the newsletter — is managed from this sidebar. You'll spend most of your time here.",
+    body: "This is your control centre. Everything on the public website (events, merchandise, announcements, the executive board, and the newsletter) is managed from this sidebar. You'll spend most of your time here.",
     tip: "Changes you make here are reflected on the live site at mesa.co.ke immediately after saving.",
+  },
+  {
+    selector: '[data-tour="nav-post"]',
+    title: "Quick Post",
+    body: "Start here for most posts. Paste your rough notes or add a poster, and Gemini drafts the event, announcement, newsletter and WhatsApp message. You check and edit them, then publish from the same page.",
+    tip: "Always check the date, time, venue and link before you publish. Gemini can misread a poster.",
   },
   {
     selector: '[data-tour="nav-events"]',
     title: "Managing Events",
     body: "Create, edit, and publish MESA KU events here. Each event has a title, description, date, time, location, cover photo, and a Google Form URL for RSVPs. Unpublished events are saved as drafts and won't appear on the public site.",
-    tip: "Always set the correct date and time — the public site uses these to generate the 'Add to Google Calendar' link automatically.",
+    tip: "Always set the correct date and time. The public site uses these to generate the 'Add to Google Calendar' link automatically.",
   },
   {
     selector: '[data-tour="nav-merchandise"]',
     title: "Managing Merchandise",
-    body: "Add and manage MESA KU branded items. Each product has a name, price (KSh), description, available sizes, and a product image. Orders are handled via WhatsApp — the site pre-fills the message automatically using the product name and size the customer selects.",
+    body: "Add and manage MESA KU branded items. Each product has a name, price (KSh), description, available sizes, and a product image. Orders are handled via WhatsApp. The site pre-fills the message automatically using the product name and size the customer selects.",
     tip: "Upload a real product photo as soon as one is available. The placeholder improves significantly with an actual image.",
   },
   {
@@ -39,20 +45,20 @@ const STEPS: Step[] = [
   {
     selector: '[data-tour="nav-executives"]',
     title: "Managing the Executive Board",
-    body: "Update the leadership team shown on the homepage. Each member has a name, position, and photo — edit any of them, add new members, or use the arrows to control the order they appear in. Archiving hides a member from the public site without deleting them.",
-    tip: "The homepage board updates the moment you save — no redeploy needed. Portrait photos (3:4) look best.",
+    body: "Update the leadership team shown on the homepage. Each member has a name, position, and photo. Edit any of them, add new members, or use the arrows to control the order they appear in. Archiving hides a member from the public site without deleting them.",
+    tip: "The homepage board updates the moment you save, no redeploy needed. Portrait photos (3:4) look best.",
   },
   {
     selector: '[data-tour="nav-newsletter"]',
     title: "Newsletter & Subscribers",
-    body: "View everyone who has subscribed via the homepage newsletter form. From here you can see subscriber emails and send campaign updates. If Mailchimp is connected, you can broadcast directly — always send yourself a test email first.",
-    tip: "Subscribers signed up to hear from MESA KU specifically. Keep emails relevant — events, announcements, and opportunities only.",
+    body: "View everyone who has subscribed via the homepage newsletter form. From here you can see subscriber emails and send campaign updates. If Mailchimp is connected, you can broadcast directly. Always send yourself a test email first.",
+    tip: "Subscribers signed up to hear from MESA KU specifically. Keep emails relevant: events, announcements, and opportunities only.",
   },
   {
     selector: '[data-tour="nav-assets"]',
     title: "Asset Library",
-    body: "Logos, photos, and documents (PDF) — like the constitution and handbook — live here. Download any file or copy its link to drop straight into a newsletter campaign or a poster draft. Uploads accept images and PDFs up to 10 MB.",
-    tip: "Use 'Copy link' to grab a file's URL for Mailchimp campaigns — no need to re-upload the same logo twice.",
+    body: "Logos, photos, and PDF documents, such as the constitution and handbook, live here. Download any file or copy its link to drop straight into a newsletter campaign or a poster draft. Uploads accept images and PDFs up to 10 MB.",
+    tip: "Use 'Copy link' to grab a file's URL for Mailchimp campaigns. No need to re-upload the same logo twice.",
   },
   {
     selector: null,
@@ -63,6 +69,7 @@ const STEPS: Step[] = [
 ];
 
 const FINAL_QUICK_REF = [
+  { icon: "⚡", label: "Quick Post", desc: "Post everything at once" },
   { icon: "📅", label: "Events", desc: "Create & publish events" },
   { icon: "🛍️", label: "Merch", desc: "Manage products & prices" },
   { icon: "📢", label: "Announcements", desc: "Post news & updates" },

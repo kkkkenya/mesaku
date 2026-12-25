@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowLeft } from "lucide-react";
+import { Archive, ArrowLeft } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import { isArchivedAnnouncement } from "@/lib/archive";
 
 type Announcement = {
   id: string;
@@ -13,15 +14,36 @@ type Announcement = {
   tag: string;
   date: string;
   published: boolean;
+  archived: boolean;
   created_at: string;
 };
 
 const TAGS = ["All", "Announcement", "Event", "News", "Update"] as const;
 
+const AnnouncementCard = ({ item }: { item: Announcement }) => (
+    <article className="bg-white rounded-xl shadow-sm overflow-hidden border-l-4 border-[#D4A017] p-5">
+      <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-[#D4A017]/10 text-[#D4A017]">
+        {item.tag}
+      </span>
+      <h3 className="font-bold text-[#1E3A8A] text-base mt-2 leading-snug">
+        {item.title}
+      </h3>
+      <p className="text-gray-600 text-sm mt-1 whitespace-pre-line">{item.description}</p>
+      <p className="text-gray-400 text-xs mt-3">
+        {new Date(item.date).toLocaleDateString("en-KE", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })}
+      </p>
+    </article>
+);
+
 const Announcements = () => {
   const [items, setItems] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [archiveChoice, setArchiveChoice] = useState<boolean | null>(null);
   const [activeTag, setActiveTag] = useState<string>("All");
 
   useEffect(() => {
@@ -47,23 +69,27 @@ const Announcements = () => {
   }, []);
 
   const filtered = activeTag === "All" ? items : items.filter((i) => i.tag === activeTag);
+  const current = filtered.filter((i) => !isArchivedAnnouncement(i));
+  const archived = filtered.filter(isArchivedAnnouncement);
+  // Opens by itself when there is nothing newer to read.
+  const showArchive = archiveChoice ?? current.length === 0;
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
       <Helmet>
         <title>News & Announcements | MESA KU</title>
         <meta name="description" content="Latest news, updates and announcements from MESA KU at Kenyatta University." />
-        <link rel="canonical" href="https://mesaku.lovable.app/announcements" />
+        <link rel="canonical" href="https://www.mesa.co.ke/announcements" />
         <meta property="og:title" content="News & Announcements | MESA KU" />
         <meta property="og:description" content="Latest news, updates and announcements from MESA KU at Kenyatta University." />
-        <meta property="og:url" content="https://mesaku.lovable.app/announcements" />
+        <meta property="og:url" content="https://www.mesa.co.ke/announcements" />
         <script type="application/ld+json">{JSON.stringify({
           "@context": "https://schema.org",
           "@type": "CollectionPage",
           name: "News & Announcements",
-          url: "https://mesaku.lovable.app/announcements",
+          url: "https://www.mesa.co.ke/announcements",
           description: "Latest news, updates and announcements from MESA KU at Kenyatta University.",
-          isPartOf: { "@type": "WebSite", name: "MESA KU", url: "https://mesaku.lovable.app" },
+          isPartOf: { "@type": "WebSite", name: "MESA KU", url: "https://www.mesa.co.ke" },
         })}</script>
       </Helmet>
       <Navbar />
@@ -127,28 +153,25 @@ const Announcements = () => {
 
             {!loading &&
               !error &&
-              filtered.map((a) => (
-                <article
-                  key={a.id}
-                  className="bg-white rounded-xl shadow-sm overflow-hidden border-l-4 border-[#D4A017] p-5"
-                >
-                  <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-[#D4A017]/10 text-[#D4A017]">
-                    {a.tag}
-                  </span>
-                  <h3 className="font-bold text-[#1E3A8A] text-base mt-2 leading-snug">
-                    {a.title}
-                  </h3>
-                  <p className="text-gray-600 text-sm mt-1 whitespace-pre-line">{a.description}</p>
-                  <p className="text-gray-400 text-xs mt-3">
-                    {new Date(a.date).toLocaleDateString("en-KE", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </p>
-                </article>
-              ))}
+              current.map((a) => <AnnouncementCard key={a.id} item={a} />)}
           </div>
+
+          {!loading && !error && archived.length > 0 && (
+            <section className={current.length ? "mt-12 border-t border-gray-200 pt-8" : ""}>
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <h2 className="font-heading text-xl font-bold text-gray-700">Archive</h2>
+                <button
+                  onClick={() => setArchiveChoice(!showArchive)}
+                  aria-expanded={showArchive}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A]"
+                >
+                  <Archive size={15} />
+                  {showArchive ? "Hide archive" : `View archive (${archived.length})`}
+                </button>
+              </div>
+              {showArchive && <div className="flex flex-col gap-4">{archived.map((a) => <AnnouncementCard key={a.id} item={a} />)}</div>}
+            </section>
+          )}
         </div>
       </main>
       <Footer />

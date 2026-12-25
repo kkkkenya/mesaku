@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useReveal } from "@/lib/motion";
 import kuasaLogo from "@/assets/partners/kuasa.png";
 import acesLogo from "@/assets/partners/aces_ku.jpg";
 import esaLogo from "@/assets/partners/esa_ku.jpg";
@@ -74,6 +75,7 @@ const marqueeItems = [...sponsors, ...sponsors];
 
 const SponsorsSection = () => {
   const [isMobile, setIsMobile] = useState(false);
+  const ref = useReveal();
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -86,30 +88,26 @@ const SponsorsSection = () => {
   const baseFilter = isMobile ? "grayscale(0%)" : "grayscale(100%)";
 
   return (
-    <section className="py-16 md:py-20 bg-white">
-      <style>{`@keyframes mesa-marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }`}</style>
+    <section ref={ref} className="py-16 md:py-20 bg-white">
+      <style>{`@keyframes mesa-marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+.mesa-marquee { animation: mesa-marquee 30s linear infinite; }
+.mesa-marquee:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mesa-marquee { animation: none; } }`}</style>
       <div className="max-w-6xl mx-auto px-4 md:px-8">
-        <p className="text-center text-[#D4A017] font-semibold uppercase tracking-wider text-sm">
+        <p data-reveal className="text-center text-[#D4A017] font-semibold uppercase tracking-wider text-sm">
           Partners
         </p>
-        <h2 className="text-center font-heading text-3xl md:text-4xl font-bold text-[#1E3A8A] mt-2">
+        <h2 data-reveal className="text-center font-heading text-3xl md:text-4xl font-bold text-[#1E3A8A] mt-2">
           Our Partners & Sponsors
         </h2>
-        <p className="text-center text-gray-600 mt-3 max-w-2xl mx-auto">
-          Proud to work with industry leaders who support MESA KU
+        <p data-reveal className="text-center text-gray-600 mt-3 max-w-2xl mx-auto">
+          Organisations that work with and support MESA KU
         </p>
 
         <div className="overflow-hidden w-full mt-10">
-          <div
-            style={{
-              animation: "mesa-marquee 30s linear infinite",
-              display: "flex",
-              gap: "60px",
-              width: "max-content",
-            }}
-          >
+          <div className="mesa-marquee flex w-max">
             {marqueeItems.map((s, idx) => (
-              <div key={`${s.id}-${idx}`} className="flex flex-col items-center gap-2 shrink-0 w-40">
+              <div key={`${s.id}-${idx}`} aria-hidden={idx >= sponsors.length} className="flex flex-col items-center gap-2 shrink-0 w-40 mr-[60px]">
                 {s.logoUrl ? (
                   <img
                     src={s.logoUrl}

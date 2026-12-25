@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import LoadError from "@/components/admin/LoadError";
 import EmptyState from "@/components/admin/EmptyState";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -95,14 +96,15 @@ export default function AdminAssets() {
   const [downloading, setDownloading] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchItems = async () => {
     setLoading(true);
     const { data, error } = await supabase
       .from("assets")
       .select("*")
       .order("created_at", { ascending: false });
-    if (error) toast.error("Failed to load assets: " + error.message);
-    setItems(data || []);
+    setLoadFailed(Boolean(error));
+    if (!error) setItems(data || []);
     setLoading(false);
   };
 
@@ -158,7 +160,7 @@ export default function AdminAssets() {
     if (file) {
       const url = await uploadFile("media", file, "assets");
       if (!url) {
-        toast.error("Upload failed — the storage bucket may not accept this file type.");
+        toast.error("Upload failed. The storage bucket may not accept this file type.");
         setSaving(false);
         return;
       }
@@ -234,7 +236,7 @@ export default function AdminAssets() {
   const copyLink = async (item: Asset) => {
     try {
       await navigator.clipboard.writeText(item.file_url);
-      toast.success("Link copied — paste it into your newsletter or poster");
+      toast.success("Link copied. Paste it into your newsletter or poster");
     } catch {
       toast.error("Couldn't copy the link. Long-press the file to copy it.");
     }
@@ -248,7 +250,7 @@ export default function AdminAssets() {
       <AdminPageHeader
         title="Assets"
         breadcrumb="Assets"
-        subtitle="Logos, photos, and documents (PDF) for newsletters, posters, and posts — download or copy a link anytime."
+        subtitle="Logos, photos, and documents (PDF) for newsletters, posters, and posts. Download or copy a link anytime."
         action={
           <button
             onClick={openNew}
@@ -364,6 +366,8 @@ export default function AdminAssets() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-teal" />
         </div>
+      ) : loadFailed ? (
+        <LoadError what="assets" onRetry={fetchItems} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={<FolderOpen className="h-7 w-7" />}

@@ -29,6 +29,11 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { buildEmail } from "../../../supabase/functions/_shared/email";
+import { useAuth } from "@/hooks/useAuth";
+import { callFunction } from "@/lib/functions";
+import { shrinkImage } from "@/lib/image";
+import { loadNewsletterDraft, saveNewsletterDraft } from "@/lib/newsletterDraft";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -71,6 +76,9 @@ function SectionHeading({
 }
 
 export default function AdminNewsletter() {
+  const { user } = useAuth();
+  const [saved] = useState(loadNewsletterDraft);
+
   // Subscribers
   const [total, setTotal] = useState<number | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -83,20 +91,20 @@ export default function AdminNewsletter() {
   const [campaignsError, setCampaignsError] = useState<string | null>(null);
 
   // Compose form
-  const [campaignName, setCampaignName] = useState("");
-  const [subject, setSubject] = useState("");
-  const [previewText, setPreviewText] = useState("");
-  const [body, setBody] = useState("");
+  const [campaignName, setCampaignName] = useState(saved.campaignName);
+  const [subject, setSubject] = useState(saved.subject);
+  const [previewText, setPreviewText] = useState(saved.previewText);
+  const [body, setBody] = useState(saved.body);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   // Image
-  const [imageUrl, setImageUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState(saved.imageUrl);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Test send
-  const [testEmailAddress, setTestEmailAddress] = useState("gregorykimemiah@gmail.com");
+  const [testEmailAddress, setTestEmailAddress] = useState(user?.email ?? "");
   const [sendingTest, setSendingTest] = useState(false);
 
   // Send / draft
@@ -104,20 +112,17 @@ export default function AdminNewsletter() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [result, setResult] = useState<{ kind: "success" | "error"; message: string } | null>(null);
 
+  useEffect(() => {
+    saveNewsletterDraft({ campaignName, subject, previewText, body, imageUrl });
+  }, [campaignName, subject, previewText, body, imageUrl]);
+
   // ===== Data fetching =====
   const fetchSubs = async () => {
     setLoadingList(true);
     setListError(null);
-    const { data, error } = await supabase.functions.invoke("get-mailchimp-subscribers", {
-      method: "GET",
-    });
+    const { data, error } = await callFunction("get-mailchimp-subscribers", { method: "GET" });
     if (error) {
-      setListError(error.message || "Failed to load subscribers.");
-      setLoadingList(false);
-      return;
-    }
-    if ((data as { error?: string })?.error) {
-      setListError((data as { error: string }).error);
+      setListError(error);
       setLoadingList(false);
       return;
     }
@@ -129,16 +134,9 @@ export default function AdminNewsletter() {
   const fetchCampaigns = async () => {
     setLoadingCampaigns(true);
     setCampaignsError(null);
-    const { data, error } = await supabase.functions.invoke("get-mailchimp-campaigns", {
-      method: "GET",
-    });
+    const { data, error } = await callFunction("get-mailchimp-campaigns", { method: "GET" });
     if (error) {
-      setCampaignsError(error.message || "Failed to load campaigns.");
-      setLoadingCampaigns(false);
-      return;
-    }
-    if ((data as { error?: string })?.error) {
-      setCampaignsError((data as { error: string }).error);
+      setCampaignsError(error);
       setLoadingCampaigns(false);
       return;
     }
@@ -168,18 +166,22 @@ export default function AdminNewsletter() {
       e.target.value = "";
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setImageError("Image must be 5MB or smaller.");
+    setUploadingImage(true);
+    let image: File;
+    try {
+      image = await shrinkImage(file);
+      if (image.size > MAX_IMAGE_BYTES) throw new Error("Image must be 5MB or smaller.");
+    } catch (err) {
+      setImageError((err as Error).message);
+      setUploadingImage(false);
       e.target.value = "";
       return;
     }
-
-    setUploadingImage(true);
-    const ext = file.name.split(".").pop() || "jpg";
+    const ext = image.name.split(".").pop() || "jpg";
     const path = `campaigns/${crypto.randomUUID()}.${ext}`;
     const { error: uploadErr } = await supabase.storage
       .from("newsletter-images")
-      .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
+      .upload(path, image, { cacheControl: "3600", upsert: false, contentType: image.type });
 
     if (uploadErr) {
       console.error("Image upload failed:", uploadErr);
@@ -257,7 +259,7 @@ export default function AdminNewsletter() {
       return;
     }
     setSending(draft ? "draft" : "send");
-    const { data, error } = await supabase.functions.invoke("send-mailchimp-campaign", {
+    const { data, error } = await callFunction<{ success?: boolean }>("send-mailchimp-campaign", {
       body: {
         campaignName: campaignName.trim(),
         subject: subject.trim(),
@@ -269,14 +271,10 @@ export default function AdminNewsletter() {
     });
     setSending(null);
     if (error) {
-      setResult({ kind: "error", message: error.message || "Request failed." });
+      setResult({ kind: "error", message: error });
       return;
     }
-    if ((data as { error?: string })?.error) {
-      setResult({ kind: "error", message: (data as { error: string }).error });
-      return;
-    }
-    if ((data as { success?: boolean })?.success) {
+    if (data?.success) {
       setResult({
         kind: "success",
         message: draft
@@ -307,7 +305,7 @@ export default function AdminNewsletter() {
       return;
     }
     setSendingTest(true);
-    const { data, error } = await supabase.functions.invoke("send-mailchimp-campaign", {
+    const { data, error } = await callFunction<{ success?: boolean }>("send-mailchimp-campaign", {
       body: {
         campaignName: campaignName.trim(),
         subject: subject.trim(),
@@ -321,14 +319,10 @@ export default function AdminNewsletter() {
     });
     setSendingTest(false);
     if (error) {
-      setResult({ kind: "error", message: error.message || "Request failed." });
+      setResult({ kind: "error", message: error });
       return;
     }
-    if ((data as { error?: string })?.error) {
-      setResult({ kind: "error", message: (data as { error: string }).error });
-      return;
-    }
-    if ((data as { success?: boolean })?.success) {
+    if (data?.success) {
       setResult({
         kind: "success",
         message: `Test email sent to ${testEmailAddress.trim()}!`,
@@ -354,9 +348,9 @@ export default function AdminNewsletter() {
 
   // ===== Helpers =====
   const formatDate = (iso: string) => {
-    if (!iso) return "—";
+    if (!iso) return "n/a";
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "—";
+    if (Number.isNaN(d.getTime())) return "n/a";
     return d.toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
   };
 
@@ -393,9 +387,9 @@ export default function AdminNewsletter() {
         subtitle="View subscribers and send email campaigns directly through Mailchimp."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
-        {/* ===== LEFT: Subscribers + Campaign history ===== */}
-        <section className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6 lg:gap-8">
+        {/* ===== RIGHT: Subscribers + Campaign history (after the form on phones) ===== */}
+        <section className="order-2 min-w-0 space-y-6">
           <div>
             <SectionHeading
               icon={<Users className="h-5 w-5 text-teal" />}
@@ -412,7 +406,7 @@ export default function AdminNewsletter() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-500">Total Subscribers</p>
                 <p className="font-heading text-3xl font-bold text-slate-900 leading-tight">
-                  {loadingList && total === null ? "—" : total ?? 0}
+                  {total ?? (loadingList ? "..." : "Unknown")}
                 </p>
                 {newThisWeek > 0 && (
                   <p className="mt-0.5 text-xs font-semibold text-teal inline-flex items-center gap-1">
@@ -529,8 +523,8 @@ export default function AdminNewsletter() {
           </div>
         </section>
 
-        {/* ===== RIGHT: Compose ===== */}
-        <section className="space-y-4">
+        {/* ===== LEFT: Compose ===== */}
+        <section className="order-1 min-w-0 space-y-4">
           <SectionHeading icon={<Mail className="h-5 w-5 text-teal" />}>
             Send Newsletter Campaign
           </SectionHeading>
@@ -566,9 +560,10 @@ export default function AdminNewsletter() {
 
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-5">
             <div>
-              <label className={labelCls}>Campaign Name</label>
+              <label htmlFor="nl-name" className={labelCls}>Campaign Name</label>
               <input
                 type="text"
+                id="nl-name"
                 value={campaignName}
                 onChange={(e) => setCampaignName(e.target.value)}
                 placeholder="e.g. April 2026 Update"
@@ -580,9 +575,10 @@ export default function AdminNewsletter() {
             </div>
 
             <div>
-              <label className={labelCls}>Email Subject Line</label>
+              <label htmlFor="nl-subject" className={labelCls}>Email Subject Line</label>
               <input
                 type="text"
+                id="nl-subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="What subscribers see in their inbox"
@@ -591,11 +587,12 @@ export default function AdminNewsletter() {
             </div>
 
             <div>
-              <label className={labelCls}>
+              <label htmlFor="nl-preview" className={labelCls}>
                 Preview Text <span className="text-slate-400 font-normal">(optional)</span>
               </label>
               <input
                 type="text"
+                id="nl-preview"
                 value={previewText}
                 onChange={(e) => setPreviewText(e.target.value)}
                 placeholder="Inbox preview/subtitle"
@@ -605,7 +602,7 @@ export default function AdminNewsletter() {
 
             {/* Message body with toolbar */}
             <div>
-              <label className={labelCls}>Message Body</label>
+              <label htmlFor="nl-body" className={labelCls}>Message Body</label>
               <div className="flex flex-wrap items-center gap-1 p-1.5 border border-slate-200 border-b-0 rounded-t-lg bg-slate-50">
                 <ToolbarBtn label="Bold" onClick={handleBold}>
                   <Bold className="h-4 w-4" />
@@ -624,6 +621,7 @@ export default function AdminNewsletter() {
                 </ToolbarBtn>
               </div>
               <textarea
+                id="nl-body"
                 ref={bodyRef}
                 rows={10}
                 value={body}
@@ -638,8 +636,9 @@ export default function AdminNewsletter() {
 
             {/* Image / poster upload */}
             <div>
-              <label className={labelCls}>Attach Image / Poster</label>
+              <label htmlFor="nl-image" className={labelCls}>Attach Image / Poster</label>
               <input
+                id="nl-image"
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/gif,image/webp"
@@ -679,25 +678,26 @@ export default function AdminNewsletter() {
                 </div>
               )}
               <p className="text-xs text-slate-500 mt-1">
-                JPG, PNG, GIF, WEBP — max 5MB. Appears below the header in the email.
+                JPG, PNG, GIF, WEBP, max 5MB. Appears below the header in the email.
               </p>
               {imageError && <p className="text-xs text-red-600 mt-1">{imageError}</p>}
             </div>
 
             <div>
-              <label className={labelCls}>Send To</label>
-              <select disabled className={`${inputCls} opacity-70`}>
+              <label htmlFor="nl-to" className={labelCls}>Send To</label>
+              <select id="nl-to" disabled className={`${inputCls} opacity-70`}>
                 <option>All Subscribers</option>
               </select>
             </div>
 
             {/* Test send row */}
             <div className="rounded-lg border border-slate-200 p-4 bg-slate-50/60 space-y-2">
-              <label className={labelCls}>Test Email Address</label>
+              <label htmlFor="nl-test" className={labelCls}>Test Email Address</label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="email"
-                  value={testEmailAddress}
+                  id="nl-test"
+                value={testEmailAddress}
                   onChange={(e) => setTestEmailAddress(e.target.value)}
                   placeholder="you@example.com"
                   className={`${inputCls} flex-1`}
@@ -717,7 +717,26 @@ export default function AdminNewsletter() {
                 </button>
               </div>
               <p className="text-xs text-slate-500">
-                Sends a preview to this address only — not to all subscribers.
+                Sends a preview to this address only, not to all subscribers.
+              </p>
+            </div>
+
+            {/* Built by the same code that sends it, so this is the real email */}
+            <div>
+              <p className={labelCls}>Email Preview</p>
+              <iframe
+                title="Email preview"
+                sandbox=""
+                srcDoc={buildEmail({
+                  subject: subject.trim() || "Your subject line",
+                  body: body.trim() || "Your message will appear here as you type.",
+                  previewText: previewText.trim(),
+                  imageUrl: imageUrl || undefined,
+                })}
+                className="h-[560px] w-full rounded-lg border border-slate-200 bg-white"
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                Mailchimp fills in the address and unsubscribe link when it sends.
               </p>
             </div>
 
@@ -765,8 +784,13 @@ export default function AdminNewsletter() {
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-lg border border-teal/30 bg-teal-soft p-3 text-sm text-teal">
-            <strong>{total ?? 0}</strong> subscriber{(total ?? 0) === 1 ? "" : "s"} will receive
-            this email.
+            {total === null ? (
+              "The subscriber count could not be loaded. This still goes to everyone on the list."
+            ) : (
+              <>
+                <strong>{total}</strong> subscriber{total === 1 ? "" : "s"} will receive this email.
+              </>
+            )}
           </div>
           <DialogFooter>
             <button
@@ -806,7 +830,7 @@ function ToolbarBtn({
           type="button"
           aria-label={label}
           onClick={onClick}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-700 hover:bg-white hover:text-teal transition-colors"
+          className="h-10 w-10 inline-flex items-center justify-center rounded-md text-slate-700 hover:bg-white hover:text-teal transition-colors"
         >
           {children}
         </button>

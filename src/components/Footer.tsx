@@ -1,69 +1,78 @@
+import { Link } from "react-router-dom";
 import mesaLogo from "@/assets/mesa-logo.png";
+import { CLUB_EMAIL, JOIN_URL, SOCIAL_LINKS } from "@/data/site";
+import { HUB_PROJECTS_URL } from "@/data/studyHub";
 
-const CLUB_EMAIL = "mechstudentsassociation.ku@gmail.com";
-const CLUB_INSTAGRAM = "https://www.instagram.com/YOUR_HANDLE_HERE";
+type FooterLink =
+  | { label: string; to: string }
+  | { label: string; href: string; external?: boolean };
+
+const linkCols: { title: string; links: FooterLink[] }[] = [
+  {
+    title: "About Us",
+    links: [
+      { label: "Our Mission", to: "/#about" },
+      { label: "History", to: "/#about" },
+    ],
+  },
+  {
+    title: "Explore",
+    links: [
+      { label: "Events", to: "/events" },
+      { label: "Gallery", to: "/gallery" },
+      // Until MESA has project pages of its own.
+      { label: "Projects", href: HUB_PROJECTS_URL },
+    ],
+  },
+  {
+    title: "Support",
+    links: [
+      { label: "Membership", href: JOIN_URL, external: true },
+      { label: "Volunteer", href: `mailto:${CLUB_EMAIL}` },
+      { label: "Sponsorship", href: `mailto:${CLUB_EMAIL}` },
+    ],
+  },
+];
+
+const linkCls =
+  "text-muted-foreground text-base hover:text-primary transition-colors min-h-[48px] inline-flex items-center";
 
 const Footer = () => {
-  const scrollTo = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault();
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const linkCols = [
-    {
-      title: "About Us",
-      links: [
-        { label: "Our Mission", action: (e: React.MouseEvent<HTMLAnchorElement>) => scrollTo(e, "about") },
-        { label: "History", action: (e: React.MouseEvent<HTMLAnchorElement>) => scrollTo(e, "about") },
-      ],
-    },
-    {
-      title: "Explore",
-      links: [
-        { label: "Events", action: (e: React.MouseEvent<HTMLAnchorElement>) => scrollTo(e, "events") },
-        { label: "Gallery", action: (e: React.MouseEvent<HTMLAnchorElement>) => scrollTo(e, "gallery") },
-        { label: "Projects", action: (e: React.MouseEvent<HTMLAnchorElement>) => scrollTo(e, "gallery") },
-      ],
-    },
-    {
-      title: "Support",
-      links: [
-        { label: "Membership", action: () => { window.location.href = `mailto:${CLUB_EMAIL}`; } },
-        { label: "Volunteer", action: () => { window.location.href = `mailto:${CLUB_EMAIL}`; } },
-        { label: "Sponsorship", action: () => { window.location.href = `mailto:${CLUB_EMAIL}`; } },
-      ],
-    },
-  ];
-
-  const socials = [
-    { label: "Instagram", action: () => window.open(CLUB_INSTAGRAM, "_blank") },
-    { label: "Youtube", action: () => {} }, // TODO: Add YouTube URL
-    { label: "X", action: () => {} }, // TODO: Add X/Twitter URL
-    { label: "Tiktok", action: () => {} }, // TODO: Add TikTok URL
-  ];
-
   return (
     <footer className="bg-surface pt-16 pb-6">
       <div className="max-w-6xl mx-auto px-4 md:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-10">
           <div className="flex items-start gap-2">
-            <img src={mesaLogo} alt="MESA KU - Mechanical Engineering Students Association Kenyatta University logo" className="h-10 w-auto" />
+            <img
+              src={mesaLogo}
+              alt="MESA KU - Mechanical Engineering Students Association Kenyatta University logo"
+              className="h-10 w-auto"
+            />
             <span className="font-heading text-xl font-bold text-navy">MESA</span>
           </div>
 
           {linkCols.map((col) => (
             <div key={col.title}>
-              <h4 className="font-body text-sm font-semibold text-navy mb-4 tracking-wide">{col.title}</h4>
+              <h4 className="font-body text-sm font-semibold text-navy mb-4 tracking-wide">
+                {col.title}
+              </h4>
               <ul className="space-y-2">
                 {col.links.map((link) => (
                   <li key={link.label}>
-                    <a
-                      href="#"
-                      onClick={(e) => { e.preventDefault(); link.action(e); }}
-                      className="text-muted-foreground text-base hover:text-primary transition-colors inline-block min-h-[48px] flex items-center"
-                    >
-                      {link.label}
-                    </a>
+                    {"to" in link ? (
+                      <Link to={link.to} className={linkCls}>
+                        {link.label}
+                      </Link>
+                    ) : (
+                      <a
+                        href={link.href}
+                        target={link.external ? "_blank" : undefined}
+                        rel={link.external ? "noopener noreferrer" : undefined}
+                        className={linkCls}
+                      >
+                        {link.label}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -72,25 +81,25 @@ const Footer = () => {
         </div>
 
         <div className="border-t border-border pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex gap-4">
-            {socials.map((s) => (
-              <a
-                key={s.label}
-                href="#"
-                onClick={(e) => { e.preventDefault(); s.action(); }}
-                className="hover:text-primary transition-colors"
-              >
-                {s.label}
-              </a>
-            ))}
-          </div>
-          <div className="flex gap-4 text-xs text-muted-foreground">
-            {/* TODO: Add privacy page */}
-            <a href="#" onClick={(e) => e.preventDefault()}>Privacy & Policy</a>
-            {/* TODO: Add terms page */}
-            <a href="#" onClick={(e) => e.preventDefault()}>Terms & Conditions</a>
-          </div>
-          <a href={`mailto:${CLUB_EMAIL}`} className="hover:text-primary transition-colors min-h-[48px] flex items-center text-sm">
+          {SOCIAL_LINKS.length > 0 && (
+            <div className="flex gap-4">
+              {SOCIAL_LINKS.map((s) => (
+                <a
+                  key={s.label}
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors"
+                >
+                  {s.label}
+                </a>
+              ))}
+            </div>
+          )}
+          <a
+            href={`mailto:${CLUB_EMAIL}`}
+            className="hover:text-primary transition-colors min-h-[48px] flex items-center text-sm md:ml-auto"
+          >
             {CLUB_EMAIL}
           </a>
         </div>

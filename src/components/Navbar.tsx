@@ -48,7 +48,7 @@ const Navbar = () => {
 
   useEffect(() => {
     setOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.hash]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -117,7 +117,7 @@ const Navbar = () => {
 
   const handleScroll = (id: string, path: string) => {
     if (location.pathname !== path) {
-      window.location.href = `${path}#${id}`;
+      navigate(`${path}#${id}`);
     } else {
       document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
     }
@@ -288,7 +288,7 @@ const Navbar = () => {
             to="/"
             className="flex items-center gap-2 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]/40 rounded-md"
             onClick={() => setOpen(false)}
-            aria-label="MESA KU — Home"
+            aria-label="MESA KU home"
           >
             <img src={mesaLogo} alt="" className="h-7 w-auto shrink-0" />
             <span className="text-[15px] font-bold font-heading tracking-tight text-[#1E3A8A]">
