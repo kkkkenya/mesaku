@@ -25,8 +25,9 @@ export async function refuseNonAdmin(req: Request): Promise<Response | null> {
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authHeader } },
   });
-  const { data, error } = await supabase.auth.getClaims(authHeader.replace("Bearer ", ""));
-  if (error || !data?.claims) return json({ error: "Unauthorized" }, 401);
+  // A garbled token makes getClaims throw instead of returning an error.
+  const claims = await supabase.auth.getClaims(authHeader.replace("Bearer ", "")).catch(() => null);
+  if (!claims || claims.error || !claims.data?.claims) return json({ error: "Unauthorized" }, 401);
 
   const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
   if (adminError || !isAdmin) return json({ error: "Forbidden" }, 403);
