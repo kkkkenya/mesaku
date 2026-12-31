@@ -280,8 +280,8 @@ const Navbar = () => {
         <div
           className={`flex items-center justify-between h-14 px-4 transition-colors duration-200 ${
             scrolled || open
-              ? "bg-white/95 backdrop-blur-md border-b border-gray-100"
-              : "bg-white/80 backdrop-blur-sm"
+              ? "bg-white/[0.97] border-b border-gray-100"
+              : "bg-white/90"
           }`}
         >
           <Link

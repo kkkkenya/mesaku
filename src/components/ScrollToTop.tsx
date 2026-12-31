@@ -1,65 +1,34 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
+/** How long content may keep loading above a linked section and still move it. */
+const SETTLE_MS = 5000;
+const TAKEOVER = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+/** New pages open at the top; links to a section scroll to it and hold it there while the page loads. */
 const ScrollToTop = () => {
   const { pathname, hash, key } = useLocation();
 
   useEffect(() => {
     const id = hash ? decodeURIComponent(hash.slice(1)) : "";
-
     if (!id) {
       window.scrollTo(0, 0);
       return;
     }
 
-    const scrollToTarget = () => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth" });
-        return true;
-      }
-      return false;
+    const align = () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
+    // Fires once at the start, then whenever something loads and changes the page height.
+    const resize = new ResizeObserver(align);
+    resize.observe(document.body);
+    const stop = () => {
+      resize.disconnect();
+      clearTimeout(timer);
+      TAKEOVER.forEach((type) => window.removeEventListener(type, stop));
     };
-
-    if (scrollToTarget()) return;
-
-    let frameId: number | null = null;
-    let observer: MutationObserver | null = null;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-    const cleanup = () => {
-      if (frameId !== null) {
-        cancelAnimationFrame(frameId);
-        frameId = null;
-      }
-      if (observer) {
-        observer.disconnect();
-        observer = null;
-      }
-      if (timeoutId !== null) {
-        clearTimeout(timeoutId);
-        timeoutId = null;
-      }
-    };
-
-    frameId = requestAnimationFrame(() => {
-      frameId = null;
-      if (scrollToTarget()) {
-        cleanup();
-        return;
-      }
-
-      observer = new MutationObserver(() => {
-        if (scrollToTarget()) {
-          cleanup();
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-
-      timeoutId = setTimeout(cleanup, 2000);
-    });
-
-    return cleanup;
+    const timer = setTimeout(stop, SETTLE_MS);
+    TAKEOVER.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+    return stop;
   }, [pathname, hash, key]);
 
   return null;

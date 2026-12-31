@@ -54,7 +54,8 @@ const NewsletterSection = () => {
         src={newsletterBg}
         data-parallax
         alt=""
-        className="absolute inset-0 h-full w-full object-cover opacity-25"
+        className="absolute inset-0 h-full w-full object-cover opacity-25 will-change-transform"
+        decoding="async"
         loading="lazy"
       />
 

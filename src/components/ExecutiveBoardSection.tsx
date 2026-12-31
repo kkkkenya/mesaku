@@ -1,8 +1,8 @@
-import { useReveal } from "@/lib/motion";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { bundledPhotos } from "@/data/executivePhotos";
+import { bundledPhotos, photoFraming } from "@/data/executivePhotos";
+import { gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
 type Executive = Tables<"executives">;
 
@@ -13,82 +13,119 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function MemberCard({
-  name,
-  role,
-  image,
-}: {
-  name: string;
-  role: string;
-  image?: string;
-}) {
+/** Width of a closed strip on phones, with its gap. */
+const STRIP = 62;
+const PANEL = "relative h-[460px] shrink-0 overflow-hidden rounded-xl md:h-full md:w-auto md:shrink md:min-w-0 md:basis-0";
+const EASE = "duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+
+/** One person: a slim strip centred on their face, or the full portrait while open. */
+function Panel({ exec, open, onOpen }: { exec: Executive; open: boolean; onOpen: () => void }) {
   const [loaded, setLoaded] = useState(false);
-  const [imgError, setImgError] = useState(false);
-  const showImage = Boolean(image) && !imgError;
+  const [failed, setFailed] = useState(false);
+  const src = exec.image_url ?? bundledPhotos[exec.id];
+  const { zoom = 1, origin = "50% 0%", faceX = 0.5 } = photoFraming[src?.split("/").pop() ?? ""] ?? {};
+  const shift = {
+    "--x": open ? "0px" : `${(0.5 - faceX) * 420}px`,
+    "--phone-x": `${(0.5 - faceX) * 333}px`,
+  } as React.CSSProperties;
 
   return (
-    <div
-      data-reveal
-      className="relative w-full overflow-hidden rounded-sm bg-gray-100"
-      style={{ aspectRatio: "3 / 4" }}
+    <button
+      type="button"
+      data-panel
+      aria-current={open || undefined}
+      aria-label={`${exec.name}, ${exec.role}`}
+      onClick={onOpen}
+      onFocus={onOpen}
+      // Only a real movement counts: panels also slide under a mouse that is resting.
+      onPointerMove={(e) => !open && e.pointerType === "mouse" && (e.movementX || e.movementY) && onOpen()}
+      className={`${PANEL} block bg-[#0F172A] text-left text-white transition-[width,flex-grow] ${EASE} focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#D4A017] ${
+        open ? "w-[250px] md:grow-[5.2]" : "w-14 md:grow"
+      }`}
     >
-      {showImage ? (
-        <img
-          src={image}
-          alt={`${name} - ${role}, MESA KU`}
-          width={400}
-          height={533}
-          // Board sits at the bottom of the page: lazy-load so the photos
-          // never compete with the hero, and keep full quality since the
-          // wait is acceptable here.
-          loading="lazy"
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          onError={() => setImgError(true)}
-          className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-300"
-          style={{ opacity: loaded ? 1 : 0 }}
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#1E3A8A] to-[#0F172A]"
-        >
-          <span className="font-heading text-3xl md:text-4xl font-bold tracking-wider text-[#D4A017] select-none -mt-8">
-            {getInitials(name)}
+      <span
+        style={shift}
+        className={`absolute left-1/2 top-0 block h-full w-[333px] transition-transform [transform:translate(calc(-50%+var(--phone-x)),0)] md:w-[420px] md:[transform:translate(calc(-50%+var(--x)),0)] ${EASE}`}
+      >
+        {src && !failed ? (
+          <img
+            src={src}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            className={`h-full w-full object-cover object-top transition-[opacity,filter] duration-700 ${loaded ? "opacity-100" : "opacity-0"} ${open ? "" : "[filter:grayscale(1)_brightness(0.85)_sepia(1)_hue-rotate(188deg)_saturate(3.2)]"}`}
+            style={{ transform: `scale(${zoom})`, transformOrigin: origin }}
+          />
+        ) : (
+          <span className="flex h-full items-center justify-center bg-[#1E3A8A] font-heading text-5xl font-bold text-[#D4A017]">
+            {getInitials(exec.name)}
           </span>
-        </div>
-      )}
+        )}
+      </span>
 
-      {/* Always-visible bottom gradient so text stays legible on both desktop and mobile */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-1/2 pointer-events-none"
-        style={{
-          background:
-            "linear-gradient(to top, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.45) 55%, rgba(15,23,42,0) 100%)",
-        }}
-      />
+      {/* A dark foot under the name */}
+      <span className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 from-10% via-[#0F172A]/45 via-30% to-transparent to-60%" />
 
-      {/* Always-visible name and role on desktop as well as mobile */}
-      <div className="absolute inset-x-0 bottom-0 p-3 md:p-4">
-        <p className="text-white font-bold text-sm md:text-base leading-tight">
-          {name}
-        </p>
-        <p className="text-white/80 text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.15em] mt-1">
-          {role}
-        </p>
-      </div>
-    </div>
+      <span
+        aria-hidden="true"
+        className={`absolute bottom-5 left-1/2 -translate-x-1/2 rotate-180 transition-opacity duration-300 [writing-mode:vertical-rl] ${
+          open ? "opacity-0" : "opacity-100 delay-200"
+        }`}
+      >
+        <span className="whitespace-nowrap font-heading text-lg font-bold leading-tight">{exec.name}</span>
+      </span>
+
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 bottom-0 block w-[250px] px-5 pb-6 transition-[opacity,transform] motion-reduce:transition-none md:w-[360px] md:px-7 md:pb-7 ${
+          open ? "translate-y-0 opacity-100 delay-200 duration-500" : "translate-y-4 opacity-0 duration-150"
+        }`}
+      >
+        <span className="block h-1 w-14 bg-[#D4A017]" />
+        <span className="mt-4 block font-heading text-2xl font-bold leading-tight md:text-4xl">{exec.name}</span>
+        <span className="mt-1.5 block text-base text-white/85 md:text-lg">{exec.role}</span>
+      </span>
+    </button>
   );
-}
-
-function photoFor(exec: Executive): string | undefined {
-  return exec.image_url ?? bundledPhotos[exec.id] ?? undefined;
 }
 
 export default function ExecutiveBoardSection() {
   const [executives, setExecutives] = useState<Executive[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const ref = useReveal([executives]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+
+  const openPanel = (id: string, index: number) => {
+    setOpenId(id);
+    // On phones the row scrolls: bring the opening panel in, with the strip before it still showing.
+    // It moves on the same curve as the panel's width, so the two read as one motion.
+    const el = row.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const left = gsap.utils.clamp(0, el.scrollWidth - el.clientWidth, (index - 1) * STRIP);
+    if (window.matchMedia(MOTION_OK).matches) gsap.to(el, { scrollLeft: left, duration: 0.7, ease: "expo.out", overwrite: true });
+    else el.scrollLeft = left;
+  };
+
+  useGSAP(
+    () => {
+      if (!executives?.length) return;
+      gsap.matchMedia().add(MOTION_OK, () => {
+        gsap.from("[data-panels]", {
+          y: 48,
+          opacity: 0,
+          duration: 0.9,
+          ease: "power3.out",
+          clearProps: "opacity,transform",
+          scrollTrigger: { trigger: "[data-panels]", start: "top 85%", once: true },
+        });
+      });
+    },
+    { scope: ref, dependencies: [executives], revertOnUpdate: true },
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -112,70 +149,34 @@ export default function ExecutiveBoardSection() {
     };
   }, []);
 
-  // Board removed entirely (not an error) — don't render an empty section.
+  // No one listed (not an error): leave the section out.
   if (executives !== null && !failed && executives.length === 0) return null;
 
-  return (
-    <section ref={ref} id="executive-board" className="py-16 bg-white">
-      <style>{`.carousel-hide-scrollbar::-webkit-scrollbar { display: none; }`}</style>
+  const open = openId ?? executives?.[0]?.id;
 
-      <div className="max-w-6xl mx-auto px-4 md:px-8">
-        {/* Section heading */}
-        <div data-reveal className="mb-10">
-          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase mb-2">
-            Leadership
-          </p>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
-            Executive Board
-          </h2>
-        </div>
+  return (
+    <section ref={ref} id="executive-board" className="bg-white py-16 md:py-24">
+      <div className="mx-auto max-w-7xl px-4 md:px-8">
+        <h2 className="font-heading text-3xl font-bold text-navy md:text-5xl">Executive Board</h2>
+        <p className="mt-3 text-gray-600 md:text-lg">The students who run MESA KU.</p>
 
         {failed ? (
-          <p className="text-center text-muted-foreground py-12">
-            Executive board details are unavailable right now. Please check back soon.
-          </p>
+          <p className="py-12 text-gray-600">The executive board could not be loaded. Please refresh the page.</p>
         ) : (
-          <>
-            {/* Desktop grid: 5 columns */}
-            <div className="hidden md:grid grid-cols-5 gap-4">
-              {(executives ?? Array.from({ length: 10 })).map((exec, idx) =>
-                exec ? (
-                  <MemberCard
-                    key={exec.id}
-                    name={exec.name}
-                    role={exec.role}
-                    image={photoFor(exec)}
-                  />
-                ) : (
-                  <div
-                    key={`skeleton-${idx}`}
-                    className="w-full bg-gray-100 rounded-sm animate-pulse"
-                    style={{ aspectRatio: "3 / 4" }}
-                  />
-                )
-              )}
-            </div>
-
-            {/* Mobile horizontal carousel */}
-            <div
-              className="carousel-hide-scrollbar flex md:hidden overflow-x-auto gap-3 pb-4 snap-x snap-mandatory scroll-smooth -mx-4 px-4"
-              style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-            >
-              {(executives ?? Array.from({ length: 5 })).map((exec, idx) =>
-                exec ? (
-                  <div key={exec.id} className="flex-shrink-0 w-[200px] snap-start">
-                    <MemberCard name={exec.name} role={exec.role} image={photoFor(exec)} />
-                  </div>
-                ) : (
-                  <div
-                    key={`skeleton-${idx}`}
-                    className="flex-shrink-0 w-[200px] bg-gray-100 rounded-sm animate-pulse"
-                    style={{ aspectRatio: "3 / 4" }}
-                  />
-                )
-              )}
-            </div>
-          </>
+          <div
+            ref={row}
+            onTouchStart={() => gsap.killTweensOf(row.current)}
+            data-panels
+            className="-mx-4 mt-8 flex gap-1.5 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] md:mx-0 md:mt-10 md:h-[580px] md:gap-2 md:overflow-visible md:p-0 [&::-webkit-scrollbar]:hidden"
+          >
+            {executives
+              ? executives.map((exec, i) => (
+                  <Panel key={exec.id} exec={exec} open={exec.id === open} onOpen={() => openPanel(exec.id, i)} />
+                ))
+              : Array.from({ length: 10 }, (_, i) => (
+                  <div key={i} className={`${PANEL} animate-pulse bg-gray-100 ${i === 0 ? "w-[250px] md:grow-[5.2]" : "w-14 md:grow"}`} />
+                ))}
+          </div>
         )}
       </div>
     </section>

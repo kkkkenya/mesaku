@@ -26,3 +26,18 @@ export const bundledPhotos: Record<string, string> = {
   "1f493c33-bb48-4970-a92b-fd3c62e3f55b": gloriaImg,
   "386c7a8a-66ce-4724-9586-8aa795c39d3d": noelynImg,
 };
+
+/**
+ * Closer crops, and how far across the face then sits (0 to 1), keyed by file name,
+ * so a replaced photo goes back to the normal crop by itself.
+ */
+export const photoFraming: Record<string, { zoom?: number; origin?: string; faceX?: number }> = {
+  "63743b93-b29b-4858-b7fa-0a9a6197d88a.jpeg": { zoom: 1.1, origin: "50% 60%", faceX: 0.5 },
+  "cca4e678-7a5f-4253-8341-7e0dd2002b87.png": { faceX: 0.58 },
+  "73226834-b46c-4030-a1eb-67331e021a4e.jpeg": { zoom: 1.3, origin: "100% 80%", faceX: 0.56 },
+  "b92e43b4-bc64-44d7-a5ab-583c71e0a21c.jpeg": { faceX: 0.53 },
+  "2214c50e-3831-4c3a-8d94-c5cb33e9e54b.jpeg": { faceX: 0.52 },
+  "fc8dc8b0-e957-4285-8042-23ac322fbf12.jpeg": { zoom: 1.75, origin: "50% 6%", faceX: 0.61 },
+  "3984ca7c-91c0-4858-a4c6-53e7a2d2f3f9.jpeg": { faceX: 0.51 },
+  "2a07cde1-da33-4e68-bd7b-b7daf3a9f35a.jpeg": { faceX: 0.47 },
+};

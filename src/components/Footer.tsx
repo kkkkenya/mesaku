@@ -1,62 +1,77 @@
+import { Mail, MessageCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import mesaLogo from "@/assets/mesa-logo.png";
-import { CLUB_EMAIL, JOIN_URL, SOCIAL_LINKS } from "@/data/site";
+import { CLUB_EMAIL, JOIN_URL, SOCIAL_LINKS, WHATSAPP_NUMBER } from "@/data/site";
 import { HUB_PROJECTS_URL } from "@/data/studyHub";
 
-type FooterLink =
-  | { label: string; to: string }
-  | { label: string; href: string; external?: boolean };
+type FooterLink = { label: string; to: string } | { label: string; href: string; external?: boolean };
+
+const mailto = (subject: string) => `mailto:${CLUB_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
 const linkCols: { title: string; links: FooterLink[] }[] = [
-  {
-    title: "About Us",
-    links: [
-      { label: "Our Mission", to: "/#about" },
-      { label: "History", to: "/#about" },
-    ],
-  },
   {
     title: "Explore",
     links: [
       { label: "Events", to: "/events" },
+      { label: "Announcements", to: "/announcements" },
       { label: "Gallery", to: "/gallery" },
+      { label: "Merch", to: "/#merchandise" },
       // Until MESA has project pages of its own.
       { label: "Projects", href: HUB_PROJECTS_URL },
     ],
   },
   {
-    title: "Support",
+    title: "About us",
+    links: [
+      { label: "Our mission", to: "/#about" },
+      { label: "Executive board", to: "/#executive-board" },
+      { label: "Partners", to: "/#partners" },
+    ],
+  },
+  {
+    title: "Get involved",
     links: [
       { label: "Membership", href: JOIN_URL, external: true },
-      { label: "Volunteer", href: `mailto:${CLUB_EMAIL}` },
-      { label: "Sponsorship", href: `mailto:${CLUB_EMAIL}` },
+      { label: "Newsletter", to: "/#newsletter" },
+      { label: "Volunteer", href: mailto("Volunteering with MESA KU") },
+      { label: "Sponsorship", href: mailto("Sponsoring MESA KU") },
     ],
   },
 ];
 
-const linkCls =
-  "text-muted-foreground text-base hover:text-primary transition-colors min-h-[48px] inline-flex items-center";
+const focusCls = "rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A017]";
+const linkCls = `inline-flex min-h-[44px] items-center text-white/75 underline-offset-4 decoration-[#D4A017] decoration-2 transition-colors hover:text-white hover:underline ${focusCls}`;
+const outside = { target: "_blank", rel: "noopener noreferrer" };
 
-const Footer = () => {
-  return (
-    <footer className="bg-surface pt-16 pb-6">
-      <div className="max-w-6xl mx-auto px-4 md:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-10">
-          <div className="flex items-start gap-2">
-            <img
-              src={mesaLogo}
-              alt="MESA KU - Mechanical Engineering Students Association Kenyatta University logo"
-              className="h-10 w-auto"
-            />
-            <span className="font-heading text-xl font-bold text-navy">MESA</span>
+// 254792180744 is dialled as 0792 180 744 in Kenya.
+const localNumber = WHATSAPP_NUMBER.replace(/^254(\d{3})(\d{3})(\d{3})$/, "0$1 $2 $3");
+
+const Footer = () => (
+  <footer className="bg-[#0F172A] pb-8 pt-14 text-white md:pt-20">
+    <div className="mx-auto max-w-6xl px-4 md:px-8">
+      <div className="grid gap-12 lg:grid-cols-[1.15fr_2fr] lg:gap-20">
+        <div>
+          <div className="flex items-center gap-4">
+            <img src={mesaLogo} alt="" className="h-14 w-auto rounded-lg bg-white p-1" />
+            <span className="font-heading text-3xl font-bold">MESA KU</span>
           </div>
+          <p className="mt-5 max-w-sm leading-relaxed text-white/75">
+            Mechanical Engineering Students Association, Kenyatta University
+          </p>
+          <a
+            href={JOIN_URL}
+            {...outside}
+            className={`mt-6 inline-flex h-12 items-center rounded-lg bg-[#D4A017] px-6 font-bold text-[#0F172A] transition-colors hover:bg-[#e6b32c] ${focusCls}`}
+          >
+            Join MESA KU
+          </a>
+        </div>
 
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
           {linkCols.map((col) => (
             <div key={col.title}>
-              <h4 className="font-body text-sm font-semibold text-navy mb-4 tracking-wide">
-                {col.title}
-              </h4>
-              <ul className="space-y-2">
+              <h3 className="font-heading text-lg font-bold">{col.title}</h3>
+              <ul className="mt-2">
                 {col.links.map((link) => (
                   <li key={link.label}>
                     {"to" in link ? (
@@ -64,12 +79,7 @@ const Footer = () => {
                         {link.label}
                       </Link>
                     ) : (
-                      <a
-                        href={link.href}
-                        target={link.external ? "_blank" : undefined}
-                        rel={link.external ? "noopener noreferrer" : undefined}
-                        className={linkCls}
-                      >
+                      <a href={link.href} {...(link.external ? outside : {})} className={linkCls}>
                         {link.label}
                       </a>
                     )}
@@ -78,34 +88,27 @@ const Footer = () => {
               </ul>
             </div>
           ))}
-        </div>
-
-        <div className="border-t border-border pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
-          {SOCIAL_LINKS.length > 0 && (
-            <div className="flex gap-4">
-              {SOCIAL_LINKS.map((s) => (
-                <a
-                  key={s.label}
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  {s.label}
-                </a>
-              ))}
-            </div>
-          )}
-          <a
-            href={`mailto:${CLUB_EMAIL}`}
-            className="hover:text-primary transition-colors min-h-[48px] flex items-center text-sm md:ml-auto"
-          >
-            {CLUB_EMAIL}
-          </a>
-        </div>
+        </nav>
       </div>
-    </footer>
-  );
-};
+
+      <div className="mt-12 flex flex-col gap-x-8 border-t border-white/15 pt-5 text-sm md:flex-row md:items-center">
+        <a href={`mailto:${CLUB_EMAIL}`} className={`${linkCls} gap-2.5`}>
+          <Mail size={18} aria-hidden="true" className="shrink-0 text-[#D4A017]" />
+          {CLUB_EMAIL}
+        </a>
+        <a href={`https://wa.me/${WHATSAPP_NUMBER}`} {...outside} className={`${linkCls} gap-2.5`}>
+          <MessageCircle size={18} aria-hidden="true" className="shrink-0 text-[#D4A017]" />
+          WhatsApp {localNumber}
+        </a>
+        {SOCIAL_LINKS.map((s) => (
+          <a key={s.label} href={s.url} {...outside} className={linkCls}>
+            {s.label}
+          </a>
+        ))}
+        <p className="mt-3 text-white/60 md:ml-auto md:mt-0">© {new Date().getFullYear()} MESA KU</p>
+      </div>
+    </div>
+  </footer>
+);
 
 export default Footer;

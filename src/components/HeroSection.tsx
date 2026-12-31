@@ -52,7 +52,7 @@ const HeroSection = () => {
         data-hero-photo
         alt=""
         role="presentation"
-        className="absolute inset-0 w-full h-full object-cover"
+        className="absolute inset-0 w-full h-full object-cover will-change-transform"
         width={1920}
         height={1080}
         fetchPriority="high"
@@ -60,7 +60,7 @@ const HeroSection = () => {
       />
       <div className="absolute inset-0 bg-accent/70" />
 
-      <div data-hero-text className="relative z-10 container mx-auto px-6">
+      <div data-hero-text className="will-change-[transform,opacity] relative z-10 container mx-auto px-6">
         <div key={activeSlide}>
           <h1 className="font-heading text-[clamp(1.75rem,3.2vw+0.75rem,3.5rem)] text-primary-foreground font-bold leading-[1.15] max-w-3xl animate-fade-in-up">
             {slide.title}
