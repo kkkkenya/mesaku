@@ -31,11 +31,11 @@ const EMPTY: Draft = {
 };
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 const areaCls = `${inputCls} h-auto py-3 leading-relaxed`;
 const cardCls = "bg-white rounded-xl border border-slate-200 shadow-sm p-5 md:p-6 space-y-4";
 const primaryCls =
-  "inline-flex items-center justify-center gap-2 h-12 px-6 rounded-lg bg-teal text-teal-foreground font-bold hover:opacity-90 transition-opacity disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 h-12 px-6 rounded-lg bg-brand text-brand-foreground font-bold hover:opacity-90 transition-opacity disabled:opacity-60";
 const secondaryCls =
   "inline-flex items-center justify-center gap-2 h-12 px-5 rounded-lg border-2 border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-60";
 
@@ -227,17 +227,17 @@ export default function AdminQuickPost() {
         <AdminPageHeader title="Quick Post" breadcrumb="Quick Post" />
         <div className={cardCls} role="status">
           <h2 className="flex items-center gap-2 font-heading text-xl font-bold text-slate-900">
-            <CheckCircle2 className="h-6 w-6 text-teal" /> {done === "published" ? "It's live" : "Saved as a draft"}
+            <CheckCircle2 className="h-6 w-6 text-brand" /> {done === "published" ? "It's live" : "Saved as a draft"}
           </h2>
           <ul className="space-y-2 text-sm text-slate-700">
             {has("event") && (
               <li>
-                Event: <Link to={done === "published" ? "/events" : "/admin/events"} className="font-semibold text-teal underline">{draft.event.title}</Link>
+                Event: <Link to={done === "published" ? "/events" : "/admin/events"} className="font-semibold text-brand underline">{draft.event.title}</Link>
               </li>
             )}
             {has("announcement") && (
               <li>
-                Announcement: <Link to={done === "published" ? "/announcements" : "/admin/announcements"} className="font-semibold text-teal underline">{draft.announcement.title}</Link>
+                Announcement: <Link to={done === "published" ? "/announcements" : "/admin/announcements"} className="font-semibold text-brand underline">{draft.announcement.title}</Link>
               </li>
             )}
           </ul>
@@ -289,7 +289,7 @@ export default function AdminQuickPost() {
         <div className="flex items-center gap-4">
           <input ref={fileInput} type="file" accept="image/*" className="hidden" aria-label="Poster" onChange={(e) => { addPoster(e.target.files?.[0]); e.target.value = ""; }} />
           {posterPreview && <img src={posterPreview} alt="Your poster" className="h-20 w-20 rounded-lg border border-slate-200 object-cover" />}
-          <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex items-center gap-2 h-11 px-4 rounded-lg border-2 border-dashed border-teal text-teal text-sm font-semibold hover:bg-teal-soft">
+          <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex items-center gap-2 h-11 px-4 rounded-lg border-2 border-dashed border-brand text-brand text-sm font-semibold hover:bg-brand-soft">
             <ImagePlus className="h-4 w-4" /> {poster ? "Change poster" : "Add poster"}
           </button>
           {poster && (
@@ -303,8 +303,8 @@ export default function AdminQuickPost() {
           <legend className="text-sm font-semibold text-slate-700 mb-2">Post it as</legend>
           <div className="flex flex-wrap gap-2">
             {KINDS.map(({ id, label }) => (
-              <label key={id} className="inline-flex items-center gap-2 h-11 px-4 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 cursor-pointer has-[:checked]:border-teal has-[:checked]:bg-teal-soft">
-                <input type="checkbox" checked={has(id)} onChange={() => setKinds((k) => (k.includes(id) ? k.filter((x) => x !== id) : [...k, id]))} className="h-4 w-4 accent-teal" />
+              <label key={id} className="inline-flex items-center gap-2 h-11 px-4 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 cursor-pointer has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
+                <input type="checkbox" checked={has(id)} onChange={() => setKinds((k) => (k.includes(id) ? k.filter((x) => x !== id) : [...k, id]))} className="h-4 w-4 accent-brand" />
                 {label}
               </label>
             ))}

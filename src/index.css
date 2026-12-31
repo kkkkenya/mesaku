@@ -60,9 +60,9 @@
     --admin-sidebar-foreground: 0 0% 100%;
     --admin-sidebar-muted: 215 20% 65%;
     --admin-sidebar-hover: 217 33% 17%;
-    --teal: 173 80% 32%;                 /* #0d9488 */
-    --teal-foreground: 0 0% 100%;
-    --teal-soft: 167 76% 95%;
+    --brand: 224 64% 33%;                /* #1e3a8a, as on the public site */
+    --brand-foreground: 0 0% 100%;
+    --brand-soft: 214 100% 97%;
   }
 }
 

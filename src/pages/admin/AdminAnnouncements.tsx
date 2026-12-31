@@ -41,7 +41,7 @@ const blankForm = (): FormState => ({
 });
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 
 export default function AdminAnnouncements() {
   const [items, setItems] = useState<Announcement[]>([]);
@@ -214,7 +214,7 @@ export default function AdminAnnouncements() {
               type="checkbox"
               checked={form.published}
               onChange={(e) => setForm({ ...form, published: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-teal focus:ring-teal"
+              className="h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
             />
             Publish immediately
           </label>
@@ -224,7 +224,7 @@ export default function AdminAnnouncements() {
               type="checkbox"
               checked={form.archived}
               onChange={(e) => setForm({ ...form, archived: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-teal focus:ring-teal"
+              className="h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
             />
             Archived (moved to the public archive)
           </label>
@@ -241,7 +241,7 @@ export default function AdminAnnouncements() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="flex-1 sm:flex-none h-11 px-6 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-6 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save Announcement"}
             </button>
@@ -260,7 +260,7 @@ export default function AdminAnnouncements() {
         action={
           <button
             onClick={startCreate}
-            className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">New Announcement</span>
@@ -295,7 +295,7 @@ export default function AdminAnnouncements() {
             view === "archived" ? undefined : (
               <button
                 onClick={startCreate}
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90"
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90"
               >
                 <Plus className="h-4 w-4" /> New Announcement
               </button>
@@ -370,7 +370,7 @@ export default function AdminAnnouncements() {
                 {visible.map((row, i) => (
                   <tr
                     key={row.id}
-                    className={`border-t border-slate-100 transition-colors hover:bg-teal-soft/40 ${
+                    className={`border-t border-slate-100 transition-colors hover:bg-brand-soft/40 ${
                       i % 2 === 1 ? "bg-slate-50/50" : "bg-white"
                     }`}
                   >
@@ -447,7 +447,7 @@ export default function AdminAnnouncements() {
 
 function StatusPill({ published }: { published: boolean }) {
   return published ? (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal text-teal-foreground">
+    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-brand text-brand-foreground">
       Published
     </span>
   ) : (

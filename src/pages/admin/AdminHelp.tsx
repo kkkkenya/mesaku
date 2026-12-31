@@ -28,7 +28,7 @@ import {
    ──────────────────────────────────────────────────────────────── */
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 
 const NAV = [
   { id: "getting-started", label: "Getting started", icon: Sparkles },
@@ -203,8 +203,8 @@ function Section({
   return (
     <section id={id} className="scroll-mt-24">
       <div className="flex items-center gap-2.5 mb-3">
-        <div className="h-8 w-8 rounded-lg bg-teal/10 flex items-center justify-center shrink-0">
-          <Icon className="h-4 w-4 text-teal" />
+        <div className="h-8 w-8 rounded-lg bg-brand/10 flex items-center justify-center shrink-0">
+          <Icon className="h-4 w-4 text-brand" />
         </div>
         <h2 className="font-heading text-xl font-bold text-slate-900">{title}</h2>
       </div>
@@ -364,7 +364,7 @@ export default function AdminHelp() {
               items={[
                 "Sign in at /login with your admin email and password.",
                 "Use the sidebar to move between sections. Each one manages one part of the site.",
-                "Edit an existing item with the pencil icon, create new ones with the teal 'New / Add / Upload' button.",
+                "Edit an existing item with the pencil icon, create new ones with the blue 'New / Add / Upload' button.",
                 "If you get lost, 'Restart Tour' at the bottom of the sidebar walks you through every section once.",
               ]}
             />
@@ -601,7 +601,7 @@ export default function AdminHelp() {
             {/* Before reporting */}
             <div className="mt-6 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
               <div className="flex items-center gap-2.5 mb-3">
-                <LifeBuoy className="h-4 w-4 text-teal" />
+                <LifeBuoy className="h-4 w-4 text-brand" />
                 <h3 className="font-semibold text-slate-900 text-sm">
                   Still stuck? Before you report it
                 </h3>

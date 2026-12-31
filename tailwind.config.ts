@@ -76,10 +76,10 @@ export default {
           muted: "hsl(var(--admin-sidebar-muted))",
           hover: "hsl(var(--admin-sidebar-hover))",
         },
-        teal: {
-          DEFAULT: "hsl(var(--teal))",
-          foreground: "hsl(var(--teal-foreground))",
-          soft: "hsl(var(--teal-soft))",
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          foreground: "hsl(var(--brand-foreground))",
+          soft: "hsl(var(--brand-soft))",
         },
       },
       borderRadius: {

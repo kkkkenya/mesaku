@@ -52,7 +52,7 @@ export default function OnSiteNow({ className = "" }: { className?: string }) {
     <div>
       <h3 className="flex items-baseline justify-between text-sm font-semibold text-slate-700">
         {title}
-        <Link to={to} aria-label={`Manage ${title.toLowerCase()}`} className="py-1 text-teal hover:underline">Manage</Link>
+        <Link to={to} aria-label={`Manage ${title.toLowerCase()}`} className="py-1 text-brand hover:underline">Manage</Link>
       </h3>
       {items.length === 0 ? (
         <p className="mt-1 text-sm text-slate-500">{empty}</p>

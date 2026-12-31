@@ -52,7 +52,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 const labelCls = "block text-sm font-semibold text-slate-700 mb-1.5";
 
 function SectionHeading({
@@ -66,7 +66,7 @@ function SectionHeading({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 mb-3">
-      <h2 className="font-heading text-lg md:text-xl font-bold text-slate-900 inline-flex items-center gap-2.5 pl-3 border-l-4 border-teal">
+      <h2 className="font-heading text-lg md:text-xl font-bold text-slate-900 inline-flex items-center gap-2.5 pl-3 border-l-4 border-brand">
         {icon}
         {children}
       </h2>
@@ -356,7 +356,7 @@ export default function AdminNewsletter() {
 
   const statusBadge = (status: string) => {
     const s = status.toLowerCase();
-    if (s === "sent") return "bg-teal text-teal-foreground";
+    if (s === "sent") return "bg-brand text-brand-foreground";
     if (s === "sending" || s === "schedule" || s === "scheduled")
       return "bg-amber-100 text-amber-800";
     if (s === "draft" || s === "save") return "bg-slate-200 text-slate-700";
@@ -392,7 +392,7 @@ export default function AdminNewsletter() {
         <section className="order-2 min-w-0 space-y-6">
           <div>
             <SectionHeading
-              icon={<Users className="h-5 w-5 text-teal" />}
+              icon={<Users className="h-5 w-5 text-brand" />}
               action={refreshBtn(loadingList, fetchSubs)}
             >
               Subscribers
@@ -400,7 +400,7 @@ export default function AdminNewsletter() {
 
             {/* Stat card */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex items-center gap-4">
-              <div className="h-12 w-12 rounded-xl bg-teal-soft flex items-center justify-center text-teal shrink-0">
+              <div className="h-12 w-12 rounded-xl bg-brand-soft flex items-center justify-center text-brand shrink-0">
                 <Users className="h-6 w-6" />
               </div>
               <div className="min-w-0 flex-1">
@@ -409,7 +409,7 @@ export default function AdminNewsletter() {
                   {total ?? (loadingList ? "..." : "Unknown")}
                 </p>
                 {newThisWeek > 0 && (
-                  <p className="mt-0.5 text-xs font-semibold text-teal inline-flex items-center gap-1">
+                  <p className="mt-0.5 text-xs font-semibold text-brand inline-flex items-center gap-1">
                     <TrendingUp className="h-3 w-3" />↑ {newThisWeek} new this week
                   </p>
                 )}
@@ -434,7 +434,7 @@ export default function AdminNewsletter() {
                   {members.map((m, i) => (
                     <li
                       key={`${m.email}-${i}`}
-                      className={`flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-teal-soft/40 ${
+                      className={`flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-brand-soft/40 ${
                         i % 2 === 0 ? "bg-white" : "bg-slate-50/60"
                       }`}
                     >
@@ -452,7 +452,7 @@ export default function AdminNewsletter() {
               href="https://mailchimp.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center justify-center gap-2 w-full h-11 rounded-lg border-2 border-teal text-teal font-semibold hover:bg-teal hover:text-teal-foreground transition-colors"
+              className="mt-4 inline-flex items-center justify-center gap-2 w-full h-11 rounded-lg border-2 border-brand text-brand font-semibold hover:bg-brand hover:text-brand-foreground transition-colors"
             >
               Open Mailchimp Dashboard
               <ExternalLink className="h-4 w-4" />
@@ -462,7 +462,7 @@ export default function AdminNewsletter() {
           {/* ===== Recent Campaigns ===== */}
           <div>
             <SectionHeading
-              icon={<History className="h-5 w-5 text-teal" />}
+              icon={<History className="h-5 w-5 text-brand" />}
               action={refreshBtn(loadingCampaigns, fetchCampaigns)}
             >
               Recent Campaigns
@@ -484,7 +484,7 @@ export default function AdminNewsletter() {
                     return (
                       <li
                         key={c.id}
-                        className={`px-4 py-3 text-sm transition-colors hover:bg-teal-soft/40 ${
+                        className={`px-4 py-3 text-sm transition-colors hover:bg-brand-soft/40 ${
                           i % 2 === 0 ? "bg-white" : "bg-slate-50/60"
                         }`}
                       >
@@ -509,7 +509,7 @@ export default function AdminNewsletter() {
                             href={mailchimpCampaignUrl(c)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline"
+                            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
                           >
                             View in Mailchimp <ExternalLink className="h-3 w-3" />
                           </a>
@@ -525,7 +525,7 @@ export default function AdminNewsletter() {
 
         {/* ===== LEFT: Compose ===== */}
         <section className="order-1 min-w-0 space-y-4">
-          <SectionHeading icon={<Mail className="h-5 w-5 text-teal" />}>
+          <SectionHeading icon={<Mail className="h-5 w-5 text-brand" />}>
             Send Newsletter Campaign
           </SectionHeading>
 
@@ -533,7 +533,7 @@ export default function AdminNewsletter() {
             <div
               className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
                 result.kind === "success"
-                  ? "bg-teal-soft border-teal/30 text-teal"
+                  ? "bg-brand-soft border-brand/30 text-brand"
                   : "bg-red-50 border-red-200 text-red-700"
               }`}
             >
@@ -627,7 +627,7 @@ export default function AdminNewsletter() {
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Write your newsletter message here. Line breaks are preserved. Toolbar inserts simple HTML tags."
-                className="w-full border border-slate-200 rounded-b-lg p-3 font-sans text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal"
+                className="w-full border border-slate-200 rounded-b-lg p-3 font-sans text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand"
               />
               <p className="text-xs text-slate-500 mt-1">
                 Wrapped automatically in a clean MESA-KU email template.
@@ -650,7 +650,7 @@ export default function AdminNewsletter() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploadingImage}
-                  className="inline-flex items-center gap-2 h-11 px-4 rounded-lg border-2 border-dashed border-teal text-teal text-sm font-semibold hover:bg-teal-soft disabled:opacity-60 transition-colors"
+                  className="inline-flex items-center gap-2 h-11 px-4 rounded-lg border-2 border-dashed border-brand text-brand text-sm font-semibold hover:bg-brand-soft disabled:opacity-60 transition-colors"
                 >
                   {uploadingImage ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -706,7 +706,7 @@ export default function AdminNewsletter() {
                   type="button"
                   onClick={sendTest}
                   disabled={sendingTest || sending !== null}
-                  className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-lg border-2 border-teal text-teal text-sm font-semibold hover:bg-teal hover:text-teal-foreground transition-colors disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-lg border-2 border-brand text-brand text-sm font-semibold hover:bg-brand hover:text-brand-foreground transition-colors disabled:opacity-60"
                 >
                   {sendingTest ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -745,7 +745,7 @@ export default function AdminNewsletter() {
                 type="button"
                 onClick={handleSendClick}
                 disabled={sending !== null || sendingTest}
-                className="w-full inline-flex items-center justify-center gap-2 h-12 rounded-lg bg-teal text-teal-foreground font-bold shadow-sm hover:opacity-90 transition-opacity disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 h-12 rounded-lg bg-brand text-brand-foreground font-bold shadow-sm hover:opacity-90 transition-opacity disabled:opacity-60"
               >
                 {sending === "send" ? (
                   <Loader2 className="h-5 w-5 animate-spin" />
@@ -783,7 +783,7 @@ export default function AdminNewsletter() {
               subscribers. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-lg border border-teal/30 bg-teal-soft p-3 text-sm text-teal">
+          <div className="rounded-lg border border-brand/30 bg-brand-soft p-3 text-sm text-brand">
             {total === null ? (
               "The subscriber count could not be loaded. This still goes to everyone on the list."
             ) : (
@@ -803,7 +803,7 @@ export default function AdminNewsletter() {
             <button
               type="button"
               onClick={confirmSend}
-              className="h-11 px-5 rounded-lg bg-teal text-teal-foreground font-bold text-sm hover:opacity-90"
+              className="h-11 px-5 rounded-lg bg-brand text-brand-foreground font-bold text-sm hover:opacity-90"
             >
               Yes, Send Now
             </button>
@@ -830,7 +830,7 @@ function ToolbarBtn({
           type="button"
           aria-label={label}
           onClick={onClick}
-          className="h-10 w-10 inline-flex items-center justify-center rounded-md text-slate-700 hover:bg-white hover:text-teal transition-colors"
+          className="h-10 w-10 inline-flex items-center justify-center rounded-md text-slate-700 hover:bg-white hover:text-brand transition-colors"
         >
           {children}
         </button>

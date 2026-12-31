@@ -22,7 +22,7 @@ type Event = Tables<"events">;
 
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 
 const labelCls = "block text-sm font-semibold text-slate-700 mb-1.5";
 
@@ -150,7 +150,7 @@ export default function AdminEvents() {
         action={
           <button
             onClick={openNew}
-            className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
           >
             <Plus className="h-4 w-4" /> New Event
           </button>
@@ -243,7 +243,7 @@ export default function AdminEvents() {
                 type="file"
                 accept="image/*"
                 onChange={(e) => setPosterFile(e.target.files?.[0] || null)}
-                className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-teal file:text-teal-foreground file:font-semibold file:cursor-pointer"
+                className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-brand file:text-brand-foreground file:font-semibold file:cursor-pointer"
               />
             </div>
 
@@ -252,7 +252,7 @@ export default function AdminEvents() {
                 type="checkbox"
                 checked={editing.archived ?? false}
                 onChange={(e) => setEditing({ ...editing, archived: e.target.checked })}
-                className="h-4 w-4 accent-teal"
+                className="h-4 w-4 accent-brand"
               />
               <span className="text-sm font-semibold text-slate-700">
                 Archived
@@ -280,7 +280,7 @@ export default function AdminEvents() {
               <button
                 onClick={() => save("published")}
                 disabled={saving}
-                className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -306,7 +306,7 @@ export default function AdminEvents() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-teal" />
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
         </div>
       ) : loadFailed ? (
         <LoadError what="events" onRetry={fetchEvents} />
@@ -323,7 +323,7 @@ export default function AdminEvents() {
             view === "archived" ? undefined : (
               <button
                 onClick={openNew}
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90"
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90"
               >
                 <Plus className="h-4 w-4" /> New Event
               </button>
@@ -368,7 +368,7 @@ export default function AdminEvents() {
                     isArchivedEvent(ev)
                       ? "bg-slate-200 text-slate-600"
                       : ev.status === "published"
-                        ? "bg-teal text-teal-foreground"
+                        ? "bg-brand text-brand-foreground"
                         : "bg-slate-200 text-slate-700"
                   }`}
                 >

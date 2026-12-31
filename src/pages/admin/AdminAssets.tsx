@@ -22,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 type Asset = Tables<"assets">;
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 const labelCls = "block text-sm font-semibold text-slate-700 mb-1.5";
 
 const CATEGORIES = [
@@ -254,7 +254,7 @@ export default function AdminAssets() {
         action={
           <button
             onClick={openNew}
-            className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
           >
             <Plus className="h-4 w-4" /> Upload Asset
           </button>
@@ -313,7 +313,7 @@ export default function AdminAssets() {
                 type="file"
                 accept={ACCEPTED}
                 onChange={(e) => onFileChange(e.target.files?.[0] || null)}
-                className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-teal file:text-teal-foreground file:font-semibold file:cursor-pointer"
+                className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-brand file:text-brand-foreground file:font-semibold file:cursor-pointer"
               />
               {file && (
                 <p className="mt-1.5 text-xs text-slate-500">
@@ -335,7 +335,7 @@ export default function AdminAssets() {
               <button
                 onClick={save}
                 disabled={saving}
-                className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editing.id ? "Save Changes" : "Upload"}
               </button>
@@ -352,7 +352,7 @@ export default function AdminAssets() {
               onClick={() => setFilter(c.value)}
               className={`h-9 px-4 rounded-full text-sm font-semibold transition-colors ${
                 filter === c.value
-                  ? "bg-teal text-teal-foreground"
+                  ? "bg-brand text-brand-foreground"
                   : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -364,7 +364,7 @@ export default function AdminAssets() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-teal" />
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
         </div>
       ) : loadFailed ? (
         <LoadError what="assets" onRetry={fetchItems} />
@@ -376,7 +376,7 @@ export default function AdminAssets() {
           action={
             <button
               onClick={openNew}
-              className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90"
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90"
             >
               <Plus className="h-4 w-4" /> Upload Asset
             </button>

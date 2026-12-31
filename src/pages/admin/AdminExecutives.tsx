@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { shrinkImage } from "@/lib/image";
 import { uploadFile, deleteFile } from "@/lib/storage";
 import {
   Loader2,
@@ -28,7 +29,7 @@ import { bundledPhotos } from "@/data/executivePhotos";
 type Exec = Tables<"executives">;
 
 const inputCls =
-  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal/40 focus:border-teal transition-colors";
+  "w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-colors";
 const labelCls = "block text-sm font-semibold text-slate-700 mb-1.5";
 
 const photoFor = (exec: Exec) => exec.image_url ?? bundledPhotos[exec.id] ?? null;
@@ -110,7 +111,15 @@ export default function AdminExecutives() {
 
     let image_url = editing.image_url ?? null;
     if (imageFile) {
-      const url = await uploadFile("media", imageFile, "executives");
+      let photo: File;
+      try {
+        photo = await shrinkImage(imageFile);
+      } catch (e) {
+        toast.error((e as Error).message);
+        setSaving(false);
+        return;
+      }
+      const url = await uploadFile("media", photo, "executives");
       if (!url) {
         toast.error("Photo upload failed. Please try again.");
         setSaving(false);
@@ -147,25 +156,27 @@ export default function AdminExecutives() {
   };
 
   const move = async (item: Exec, direction: -1 | 1) => {
-    const sorted = [...items].sort((a, b) => a.order_index - b.order_index);
-    const idx = sorted.findIndex((i) => i.id === item.id);
-    const targetIdx = idx + direction;
-    const target = sorted[targetIdx];
-    if (!target) return;
+    // Archived members are not on the board, so they never count as a neighbour.
+    const board = items.filter((i) => !i.archived);
+    const from = board.findIndex((i) => i.id === item.id);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= board.length) return;
+    [board[from], board[to]] = [board[to], board[from]];
 
+    const changed = board
+      .map((exec, i) => ({ id: exec.id, was: exec.order_index, order_index: i + 1 }))
+      .filter((exec) => exec.was !== exec.order_index);
+    setItems([...board.map((exec, i) => ({ ...exec, order_index: i + 1 })), ...items.filter((i) => i.archived)]);
     setReordering(item.id);
-    // Renumber both rows from their positions so duplicates can't stick.
-    const updates = [
-      supabase.from("executives").update({ order_index: idx + 1 }).eq("id", target.id),
-      supabase.from("executives").update({ order_index: targetIdx + 1 }).eq("id", item.id),
-    ];
-    const results = await Promise.all(updates);
+    const results = await Promise.all(
+      changed.map(({ id, order_index }) => supabase.from("executives").update({ order_index }).eq("id", id)),
+    );
     setReordering(null);
-    if (results.some((r) => r.error)) {
-      toast.error("Failed to reorder: " + results.find((r) => r.error)?.error?.message);
-      return;
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      toast.error("Failed to reorder: " + failed.error.message);
+      fetchItems();
     }
-    fetchItems();
   };
 
   const toggleArchive = async (item: Exec) => {
@@ -300,7 +311,7 @@ export default function AdminExecutives() {
               </button>
               <button
                 onClick={openNew}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity shadow-sm"
               >
                 <Plus className="h-4 w-4" /> Add Executive
               </button>
@@ -311,7 +322,7 @@ export default function AdminExecutives() {
 
       {/* ── Board order section: drag to arrange, Save writes, Revert discards ── */}
       {reorderMode && (
-        <div className="mb-6 rounded-xl border-2 border-teal/30 bg-teal-soft/60 p-4 sm:p-5">
+        <div className="mb-6 rounded-xl border-2 border-brand/30 bg-brand-soft/60 p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="flex-1 min-w-0">
               <p className="font-heading font-bold text-slate-900">Arrange the board</p>
@@ -331,7 +342,7 @@ export default function AdminExecutives() {
               <button
                 onClick={saveReorder}
                 disabled={savingOrder}
-                className="inline-flex items-center gap-2 h-11 px-6 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                className="inline-flex items-center gap-2 h-11 px-6 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 {savingOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Order"}
               </button>
@@ -349,7 +360,8 @@ export default function AdminExecutives() {
               </h2>
               <button
                 onClick={closeModal}
-                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500"
+                aria-label="Close"
+                className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-slate-100 text-slate-500"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -389,10 +401,10 @@ export default function AdminExecutives() {
                       onFileChange(null);
                       setEditing({ ...editing, image_url: null });
                     }}
-                    className="absolute -top-2 -right-2 h-6 w-6 inline-flex items-center justify-center rounded-full bg-slate-900 text-white hover:bg-red-600 shadow"
+                    className="absolute -top-3 -right-3 h-9 w-9 inline-flex items-center justify-center rounded-full bg-slate-900 text-white hover:bg-red-600 shadow"
                     aria-label="Remove photo"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               )}
@@ -400,10 +412,10 @@ export default function AdminExecutives() {
                 type="file"
                 accept="image/*"
                 onChange={(e) => onFileChange(e.target.files?.[0] || null)}
-                className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-teal file:text-teal-foreground file:font-semibold file:cursor-pointer"
+                className="text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-brand file:text-brand-foreground file:font-semibold file:cursor-pointer"
               />
               <p className="text-xs text-slate-500 mt-1.5">
-                Portrait photos work best (3:4). Leave empty to show a placeholder.
+                Portrait photos work best (3:4). Large photos are made smaller for you. Leave empty to show initials.
               </p>
             </div>
 
@@ -417,7 +429,7 @@ export default function AdminExecutives() {
               <button
                 onClick={save}
                 disabled={saving}
-                className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                className="flex-1 inline-flex items-center justify-center h-11 px-6 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Executive"}
               </button>
@@ -451,7 +463,7 @@ export default function AdminExecutives() {
               }}
               className={`flex items-center gap-3 p-4 bg-white rounded-xl border-2 transition-all select-none ${
                 dragId === item.id
-                  ? "border-teal opacity-50 scale-[0.99] shadow-lg"
+                  ? "border-brand opacity-50 scale-[0.99] shadow-lg"
                   : "border-slate-200 shadow-sm hover:border-slate-300"
               } ${dragId && dragId !== item.id ? "" : "cursor-grab"} active:cursor-grabbing`}
             >
@@ -474,24 +486,24 @@ export default function AdminExecutives() {
                 <p className="font-semibold truncate text-slate-900">{item.name}</p>
                 <p className="text-sm text-slate-500 truncate">{item.role}</p>
               </div>
-              <div className="flex flex-col shrink-0">
+              <div className="flex shrink-0 gap-1.5">
                 <button
                   type="button"
                   aria-label={`Move ${item.name} up`}
                   onClick={() => moveStaged(idx, -1)}
                   disabled={idx === 0}
-                  className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                  className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-brand hover:text-brand disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-700"
                 >
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
                   aria-label={`Move ${item.name} down`}
                   onClick={() => moveStaged(idx, 1)}
                   disabled={idx === order.length - 1}
-                  className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                  className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-brand hover:text-brand disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-700"
                 >
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-5 w-5" />
                 </button>
               </div>
             </div>
@@ -499,7 +511,7 @@ export default function AdminExecutives() {
         </div>
       ) : loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-teal" />
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
         </div>
       ) : loadFailed ? (
         <LoadError what="executives" onRetry={fetchItems} />
@@ -516,7 +528,7 @@ export default function AdminExecutives() {
             view === "archived" ? undefined : (
               <button
                 onClick={openNew}
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-teal text-teal-foreground font-semibold hover:opacity-90"
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-brand text-brand-foreground font-semibold hover:opacity-90"
               >
                 <Plus className="h-4 w-4" /> Add Executive
               </button>
@@ -553,16 +565,16 @@ export default function AdminExecutives() {
               </div>
               <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                 {!item.archived && (
-                  <div className="flex sm:flex-col gap-0.5">
+                  <div className="flex gap-1.5">
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <button
                           onClick={() => move(item, -1)}
                           disabled={idx === 0 || reordering !== null}
-                          aria-label="Move up"
-                          className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                          aria-label={`Move ${item.name} up`}
+                          className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-brand hover:text-brand disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-700"
                         >
-                          <ChevronUp className="h-4 w-4" />
+                          <ChevronUp className="h-5 w-5" />
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>Move up</TooltipContent>
@@ -572,10 +584,10 @@ export default function AdminExecutives() {
                         <button
                           onClick={() => move(item, 1)}
                           disabled={idx === visible.length - 1 || reordering !== null}
-                          aria-label="Move down"
-                          className="h-10 w-10 sm:h-7 sm:w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 disabled:opacity-25 disabled:hover:bg-transparent"
+                          aria-label={`Move ${item.name} down`}
+                          className="h-11 w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-brand hover:text-brand disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-700"
                         >
-                          <ChevronDown className="h-4 w-4" />
+                          <ChevronDown className="h-5 w-5" />
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>Move down</TooltipContent>

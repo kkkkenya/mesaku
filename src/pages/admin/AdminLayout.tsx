@@ -95,7 +95,7 @@ export default function AdminLayout() {
             className={({ isActive }) =>
               `relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                 isActive
-                  ? "bg-teal/15 text-white border-l-[3px] border-teal pl-[calc(0.75rem-3px)]"
+                  ? "bg-white/10 text-white border-l-[3px] border-[#D4A017] pl-[calc(0.75rem-3px)]"
                   : "text-white/75 hover:bg-admin-sidebar-hover hover:text-white border-l-[3px] border-transparent pl-[calc(0.75rem-3px)]"
               }`
             }
